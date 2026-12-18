@@ -1,0 +1,56 @@
+{
+  "schema": "suanxin-ink-p2-gpu@1",
+  "generatedAt": "2026-12-18T11:54:52.931Z",
+  "browserVersion": "159.0.8154.108",
+  "headless": true,
+  "gpuDevices": [
+    {
+      "vendorId": 32902,
+      "deviceId": 18696,
+      "deviceString": "Intel(R) Iris(R) Xe Graphics",
+      "driverVendor": "Intel",
+      "driverVersion": "32.0.101.7092"
+    },
+    {
+      "vendorId": 32902,
+      "deviceId": 39528,
+      "deviceString": "Intel(R) UHD Graphics",
+      "driverVendor": "Intel",
+      "driverVersion": "32.0.101.7092"
+    },
+    {
+      "vendorId": 32902,
+      "deviceId": 39528,
+      "deviceString": "Intel(R) UHD Graphics",
+      "driverVendor": "Intel",
+      "driverVersion": "32.0.101.7092"
+    },
+    {
+      "vendorId": 5140,
+      "deviceId": 140,
+      "deviceString": "Microsoft Basic Render Driver",
+      "driverVendor": "Microsoft",
+      "driverVersion": "10.0.26100.10248"
+    }
+  ],
+  "featureStatus": {
+    "2d_canvas": "enabled",
+    "direct_rendering_display_compositor": "disabled_off_ok",
+    "gpu_compositing": "enabled",
+    "multiple_raster_threads": "enabled_on",
+    "opengl": "enabled_on",
+    "rasterization": "enabled_force",
+    "skia_graphite": "disabled_off",
+    "trees_in_viz": "disabled_off",
+    "video_decode": "enabled",
+    "video_encode": "enabled",
+    "webgl": "enabled",
+    "webgpu": "enabled",
+    "webnn": "disabled_off"
+  },
+  "auxAttributes": {
+    "displayType": "ANGLE_D3D11",
+    "directComposition": true,
+    "directRenderingVersion": ""
+  }
+}

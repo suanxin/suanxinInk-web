@@ -1,0 +1,20 @@
+{
+  "name": "suanxin-ink-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Suanxin Ink Web P1/P2 drawing performance lab",
+  "license": "Apache-2.0",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test",
+    "p2:smoke": "node experiments/run-p2.mjs --mode smoke",
+    "p2:full": "node experiments/run-p2.mjs --mode full",
+    "p2:heavy": "node experiments/run-p2.mjs --mode heavy",
+    "p2:load": "node experiments/load-study.mjs",
+    "p2:analyze": "node experiments/analyze-p2.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

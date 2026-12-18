@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+  <title>算心墨迹 Web · P1 参考线</title>
+  <link rel="stylesheet" href="./src/styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">墨</span>
+        <div class="brand-copy">
+          <h1>算心墨迹 Web</h1>
+          <p>教学绘图引擎 · 性能实验平台</p>
+        </div>
+      </div>
+      <div class="topbar-badges">
+        <span class="badge" id="input-mode-badge">检测输入…</span>
+        <span class="badge badge-accent">P1 · 参考线</span>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="stage" aria-label="书写实验">
+        <div class="stage-head">
+          <div class="status-wrap">
+            <span class="status-dot" id="status-indicator" data-tone="ready" aria-hidden="true"></span>
+            <p id="status-text">准备中</p>
+          </div>
+          <span class="stage-meta" id="stage-meta">Canvas 2D · 主线程</span>
+        </div>
+        <div class="canvas-shell">
+          <canvas id="ink-canvas" aria-label="数位笔和鼠标书写实验画布"></canvas>
+        </div>
+        <div class="stage-foot">
+          <span id="scene-meta">0 条笔迹 · 0 个原始采样</span>
+          <span id="resolution-meta">—</span>
+        </div>
+      </section>
+
+      <aside class="panel" aria-label="实验控制台">
+        <section class="panel-section">
+          <div class="section-head">
+            <h2>笔迹</h2>
+            <span class="section-tag">P1 · 笔</span>
+          </div>
+          <div class="control-row">
+            <label class="field-label" for="ink-color">颜色</label>
+            <input class="color-input" id="ink-color" type="color" aria-label="笔迹颜色">
+          </div>
+          <div class="control-row control-row-stack">
+            <div class="range-label">
+              <label for="ink-width">笔宽</label>
+              <output id="ink-width-output">—</output>
+            </div>
+            <input class="range-input" id="ink-width" type="range" aria-label="笔宽">
+          </div>
+          <div class="pressure">
+            <div class="pressure-head">
+              <span>最近压感</span>
+              <strong id="pressure-value">—</strong>
+            </div>
+            <div class="pressure-track"><span class="pressure-fill" id="pressure-fill"></span></div>
+          </div>
+          <p class="hint">只支持笔与鼠标；触摸、荧光笔、橡皮留到后续阶段。</p>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-head">
+            <h2>场景与录制</h2>
+            <span class="section-tag">可回放</span>
+          </div>
+          <div class="control-row control-row-stack">
+            <label class="field-label" for="history-count">合成历史</label>
+            <select class="select-input" id="history-count"></select>
+          </div>
+          <div class="button-row">
+            <button class="button button-secondary" id="btn-load-history" type="button">载入历史</button>
+            <button class="button button-secondary" id="btn-replay" type="button">回放全部</button>
+          </div>
+          <div class="button-row">
+            <button class="button button-quiet" id="btn-clear" type="button">清空</button>
+            <button class="button button-quiet" id="btn-reset-metrics" type="button">重置统计</button>
+          </div>
+          <p class="hint">载入历史或清空会替换场景与录制日志；回放只重放真实笔迹。</p>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-head">
+            <h2>实时测量</h2>
+            <span class="section-tag" id="metrics-context-tag">实时书写</span>
+          </div>
+          <div class="metric-grid" aria-label="实时性能指标">
+            <div class="metric-card"><span class="metric-label">帧间隔 p50</span><span class="metric-value" id="metric-frame-p50">—</span><span class="metric-unit">ms</span></div>
+            <div class="metric-card"><span class="metric-label">帧间隔 p95</span><span class="metric-value" id="metric-frame-p95">—</span><span class="metric-unit">ms</span></div>
+            <div class="metric-card"><span class="metric-label">帧间隔 p99</span><span class="metric-value" id="metric-frame-p99">—</span><span class="metric-unit">ms</span></div>
+            <div class="metric-card"><span class="metric-label">输入排队 p95</span><span class="metric-value" id="metric-input-queue">—</span><span class="metric-unit">ms</span></div>
+            <div class="metric-card"><span class="metric-label">输入处理 p95</span><span class="metric-value" id="metric-input-processing">—</span><span class="metric-unit">ms</span></div>
+            <div class="metric-card"><span class="metric-label">几何构建 p95</span><span class="metric-value" id="metric-geometry">—</span><span class="metric-unit">ms</span></div>
+            <div class="metric-card"><span class="metric-label">静态底图合成 p95</span><span class="metric-value" id="metric-composite">—</span><span class="metric-unit">ms</span></div>
+            <div class="metric-card"><span class="metric-label">活跃笔迹绘制 p95</span><span class="metric-value" id="metric-draw-active">—</span><span class="metric-unit">ms</span></div>
+          </div>
+          <div class="long-frame-row">
+            <span>长帧 &gt; 1.5× 刷新</span>
+            <strong id="metric-long-frames">0</strong>
+            <span>次</span>
+          </div>
+          <div class="histogram-head">
+            <span>活跃帧间隔分布</span>
+            <span class="histogram-sub">最近窗口</span>
+          </div>
+          <p class="histogram-empty" id="histogram-empty">开始书写后出现数据。</p>
+          <div class="histogram" id="frame-histogram" role="img" aria-label="活跃帧间隔直方图" hidden></div>
+          <dl class="facts">
+            <div><dt>刷新估计</dt><dd id="stat-refresh">—</dd></div>
+            <div><dt>当前场景</dt><dd id="stat-scene">0 条</dd></div>
+            <div><dt>录制日志</dt><dd id="stat-recorded">0 条 / 0 点</dd></div>
+            <div><dt>统计覆盖</dt><dd id="stat-coverage">0 条 / 0 点</dd></div>
+            <div><dt>合成历史</dt><dd id="stat-history">无</dd></div>
+          </dl>
+          <p class="hint">这里的数值都是浏览器内耗时，不是笔尖到屏幕的端到端延迟。</p>
+        </section>
+
+        <section class="panel-section panel-section-last">
+          <div class="section-head">
+            <h2>导出</h2>
+            <span class="section-tag">可比对</span>
+          </div>
+          <p class="export-copy">导出原始采样、历史设置、画布/DPR、输入模式与计时分布。保持同一设备、浏览器、DPR 和刷新率后再比较。</p>
+          <button class="button button-primary button-full" id="btn-export" type="button">导出实验 JSON</button>
+          <p class="hint" id="export-meta">—</p>
+        </section>
+      </aside>
+    </main>
+  </div>
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>

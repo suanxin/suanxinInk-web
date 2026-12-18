@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>算心墨迹 Web · P2 自动化实验台</title>
+  <link rel="icon" href="./assets/favicon.svg">
+  <link rel="stylesheet" href="./src/p2/styles.css">
+</head>
+<body>
+  <main class="lab-shell">
+    <header class="lab-header">
+      <h1>算心墨迹 Web · P2 自动化实验台</h1>
+      <p id="p2-status" role="status">正在初始化…</p>
+    </header>
+    <div class="stage-wrap">
+      <canvas id="p2-canvas" aria-label="P2 性能实验画布"></canvas>
+    </div>
+  </main>
+  <script type="module">
+    import { P2 } from "./src/p2/config.js";
+    import { init } from "./src/p2/lab.js";
+    const status = document.getElementById("p2-status");
+    init({ width: P2.canvasWidth, height: P2.canvasHeight })
+      .then((info) => {
+        status.textContent = `P2 实验台就绪 · ${info.width}×${info.height} CSS · DPR ${info.dpr} · 由 experiments/run-p2.mjs 驱动`;
+      })
+      .catch((error) => {
+        status.textContent = `初始化失败：${error.message}`;
+        console.error(error);
+      });
+  </script>
+</body>
+</html>

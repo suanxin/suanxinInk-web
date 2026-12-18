@@ -1,0 +1,13 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+:root {
+  color-scheme: light;
+  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+  background: #eef0ec;
+  color: #17222b;
+}
+body { margin: 0; }
+.lab-shell { padding: 16px 20px 28px; }
+.lab-header h1 { margin: 0 0 4px; font-size: 18px; font-weight: 600; }
+.lab-header p { margin: 0 0 12px; color: #4d5d68; font-size: 13px; }
+.stage-wrap { width: max-content; max-width: 100%; overflow: auto; border: 1px solid #c6cec5; box-shadow: 0 2px 8px rgba(23, 34, 43, 0.08); }
+#p2-canvas { display: block; background: #fbf8ef; }
