@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { computeStrokeBBox, renderStrokeToContext } from "../p3/band-model.js";
+import { PAPER_TEMPLATES, getShapeBounds, renderShapeToContext } from "./shapes.js";
 
 const BACKUP_SCHEMA = "suanxin-ink-backup-v1";
 const PAPER_BG = "#f7f4ec";
@@ -122,6 +123,15 @@ export function computeWhiteboardPageBounds(page, fallbackWidth = 1280, fallback
     if (b.maxY > maxY) maxY = b.maxY;
   }
 
+  const shapes = page?.shapes || [];
+  for (const sh of shapes) {
+    const b = getShapeBounds(sh);
+    if (b.x < minX) minX = b.x;
+    if (b.y < minY) minY = b.y;
+    if (b.x + b.width > maxX) maxX = b.x + b.width;
+    if (b.y + b.height > maxY) maxY = b.y + b.height;
+  }
+
   const images = page?.images || [];
   for (const img of images) {
     if (img.x < minX) minX = img.x;
@@ -164,7 +174,8 @@ export async function exportWhiteboardPageToPngBlob(page, bitmapCache, options =
   const ctx = canvas.getContext("2d");
 
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  ctx.fillStyle = PAPER_BG;
+  const tpl = PAPER_TEMPLATES[page?.paperTemplate] || PAPER_TEMPLATES.dot;
+  ctx.fillStyle = tpl.bg;
   ctx.fillRect(0, 0, bounds.width, bounds.height);
 
   // Subtle dot grid aligned to world coordinates
@@ -185,6 +196,9 @@ export async function exportWhiteboardPageToPngBlob(page, bitmapCache, options =
     if (bmp) {
       ctx.drawImage(bmp, img.x, img.y, img.width, img.height);
     }
+  }
+  for (const sh of page?.shapes || []) {
+    renderShapeToContext(ctx, sh);
   }
   for (const s of page?.strokes || []) {
     renderStrokeToContext(ctx, s);

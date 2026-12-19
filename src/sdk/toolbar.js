@@ -75,6 +75,15 @@ export class ShadowToolbar {
           border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 999px;
           padding: 4px 12px; font-size: 12px; box-shadow: 0 6px 18px rgba(0,0,0,0.25);
         }
+        .subbar {
+          display: none; align-items: center; gap: 5px; padding: 5px 9px;
+          background: rgba(30, 41, 59, 0.96); color: #f8fafc;
+          border: 1px solid rgba(96, 165, 250, 0.35); border-radius: 10px;
+          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28); user-select: none;
+          flex-wrap: wrap; max-width: 96vw;
+        }
+        .subbar.open { display: flex; }
+        .sub-label { font-size: 11px; color: #94a3b8; margin-right: 2px; }
         .bar {
           display: flex; align-items: center; gap: 5px; padding: 6px 9px;
           background: rgba(15, 23, 42, 0.94); color: #f8fafc;
@@ -115,6 +124,28 @@ export class ShadowToolbar {
       </style>
       <div class="wrap">
         <div class="toast" id="toast"></div>
+        <div class="subbar" id="subbar">
+          <span class="sub-label">几何:</span>
+          <button data-act="tool:line" title="手绘直线 (按住Shift锁45°)">直线</button>
+          <button data-act="tool:arrow" title="手绘箭头">箭头</button>
+          <button data-act="tool:rect" title="手绘矩形 (按住Shift正方形)">矩形</button>
+          <button data-act="tool:ellipse" title="手绘椭圆 (按住Shift正圆)">椭圆</button>
+          <button data-act="tool:text" title="点击白板添加文字">文字</button>
+          <div class="sep"></div>
+          <span class="sub-label">算法:</span>
+          <button data-act="insert:array" title="在白板中央插入带下标数组">+数组</button>
+          <button data-act="insert:matrix" title="在白板中央插入 4×5 DP矩阵">+矩阵</button>
+          <button data-act="insert:graph-node" title="在白板中央插入自动编号图论节点">+图节点</button>
+          <div class="sep"></div>
+          <span class="sub-label">画纸:</span>
+          <button data-act="paper:dot">点阵</button>
+          <button data-act="paper:grid">方格</button>
+          <button data-act="paper:ruled">横线</button>
+          <button data-act="paper:blank">纯白</button>
+          <button data-act="paper:chalkboard">黑板</button>
+          <div class="sep"></div>
+          <button data-act="toggleTimer" title="开关悬浮课堂倒计时">倒计时</button>
+        </div>
         <div class="bar" id="bar">
           <span class="drag-handle" id="drag-handle" title="拖拽移动工具栏并自动吸边">⠿</span>
           <button data-act="mode:web" title="仅网页批注">网页</button>
@@ -127,7 +158,8 @@ export class ShadowToolbar {
           <button data-act="tool:highlighter" title="荧光笔 (H)">荧光</button>
           <button data-act="tool:eraser" title="整笔橡皮擦 (E)">橡皮</button>
           <button data-act="tool:laser" title="激光笔 (L)">激光</button>
-          <button data-act="tool:browse" title="浏览穿透 / 选中白板图片 (V)">浏览</button>
+          <button data-act="tool:browse" title="浏览穿透 / 选中移动图元与图片 (V)">浏览</button>
+          <button data-act="toggleSubbar" title="展开几何图形、算法图元、画纸模板与倒计时">图元▾</button>
           <div class="sep"></div>
           <div class="swatches" id="swatches"></div>
           <button data-act="width:2.5" title="细笔 ([)">细</button>
@@ -157,6 +189,7 @@ export class ShadowToolbar {
     `;
 
     this.barEl = this.shadow.getElementById("bar");
+    this.subbarEl = this.shadow.getElementById("subbar");
     this.expandBtn = this.shadow.getElementById("expand-btn");
     this.dragHandleEl = this.shadow.getElementById("drag-handle");
     this.toastEl = this.shadow.getElementById("toast");
@@ -170,6 +203,10 @@ export class ShadowToolbar {
       const act = btn.dataset.act;
       if (act === "toggleCollapse") {
         this.toggleCollapse();
+        return;
+      }
+      if (act === "toggleSubbar") {
+        this.subbarEl.classList.toggle("open");
         return;
       }
       this.onAction(act);
@@ -230,6 +267,7 @@ export class ShadowToolbar {
   toggleCollapse() {
     this.collapsed = !this.collapsed;
     this.barEl.style.display = this.collapsed ? "none" : "flex";
+    if (this.collapsed) this.subbarEl.classList.remove("open");
     this.expandBtn.style.display = this.collapsed ? "inline-flex" : "none";
   }
 
@@ -260,6 +298,17 @@ export class ShadowToolbar {
     setActive("tool:eraser", state.tool === "eraser");
     setActive("tool:laser", state.tool === "laser");
     setActive("tool:browse", state.tool === "browse");
+    setActive("tool:line", state.tool === "line");
+    setActive("tool:arrow", state.tool === "arrow");
+    setActive("tool:rect", state.tool === "rect");
+    setActive("tool:ellipse", state.tool === "ellipse");
+    setActive("tool:text", state.tool === "text");
+    setActive("paper:dot", state.paperTemplate === "dot");
+    setActive("paper:grid", state.paperTemplate === "grid");
+    setActive("paper:ruled", state.paperTemplate === "ruled");
+    setActive("paper:blank", state.paperTemplate === "blank");
+    setActive("paper:chalkboard", state.paperTemplate === "chalkboard");
+    setActive("toggleTimer", state.timerVisible);
 
     setActive("width:2.5", state.penWidth === 2.5);
     setActive("width:4", state.penWidth === 4);

@@ -8,6 +8,20 @@ import {
   renderStrokeToContext
 } from "../p3/band-model.js";
 import { PointerStrokeGuard } from "./input-guard.js";
+import {
+  PAPER_TEMPLATES,
+  createArrayPrimitive,
+  createGraphNodePrimitive,
+  createMatrixPrimitive,
+  createTextPrimitive,
+  getShapeBounds,
+  hitTestShape,
+  moveShapeBy,
+  renderShapeToContext,
+  resizeShapeByHandle
+} from "./shapes.js";
+
+const SHAPE_DRAW_TOOLS = new Set(["line", "arrow", "rect", "ellipse"]);
 
 const PAPER_BG = "#f7f4ec";
 const OVERVIEW_MAX_DIM = 2048;
@@ -74,14 +88,21 @@ export class InfiniteWhiteboard {
     this.getToolConfig = options.getToolConfig;
     this.onCommitStrokes = options.onCommitStrokes || (() => {});
     this.onCommitImages = options.onCommitImages || (() => {});
+    this.onCommitShapes = options.onCommitShapes || (() => {});
     this.onViewportChange = options.onViewportChange || (() => {});
     this.onActiveSurface = options.onActiveSurface || (() => {});
     this.loadImageBlob = options.loadImageBlob || (async () => null);
 
     this.strokes = [];
+    this.shapes = [];
     this.images = [];
+    this.paperTemplate = "dot";
+    this.nextGraphNodeNum = 1;
     this.bitmapCache = new Map(); // blobId -> HTMLImageElement
     this.selectedImageId = null;
+    this.selectedShapeId = null;
+    this.activeShape = null;
+    this.shapeDragState = null;
 
     this.viewport = { offsetX: 0, offsetY: 0, zoom: 1 };
     this.spacePressed = false;
@@ -201,9 +222,12 @@ export class InfiniteWhiteboard {
 
   async loadPageData(page) {
     this.strokes = structuredClone(page?.strokes || []);
+    this.shapes = structuredClone(page?.shapes || []);
     this.images = structuredClone(page?.images || []);
+    this.paperTemplate = page?.paperTemplate || "dot";
     this.viewport = page?.viewport ? { ...page.viewport } : { offsetX: 0, offsetY: 0, zoom: 1 };
     this.selectedImageId = null;
+    this.selectedShapeId = null;
     this.overviewDirty = true;
 
     for (const img of this.images) {
@@ -256,6 +280,57 @@ export class InfiniteWhiteboard {
       return true;
     }
     return false;
+  }
+
+
+  deleteSelectedItem() {
+    if (this.deleteSelectedImage()) return true;
+    if (!this.selectedShapeId) return false;
+    const before = this.shapes.length;
+    this.shapes = this.shapes.filter((s) => s.id !== this.selectedShapeId);
+    this.selectedShapeId = null;
+    if (this.shapes.length !== before) {
+      this.onCommitShapes(structuredClone(this.shapes));
+      this.renderHistory();
+      return true;
+    }
+    return false;
+  }
+
+  setPaperTemplate(templateId) {
+    if (!PAPER_TEMPLATES[templateId]) return;
+    this.paperTemplate = templateId;
+    this.renderHistory();
+  }
+
+  insertAlgorithmPrimitive(kind, color = "#1e293b") {
+    const center = this.screenToWorld(this.cssWidth * 0.5, this.cssHeight * 0.5);
+    let shape = null;
+    if (kind === "array") {
+      shape = createArrayPrimitive(center.x, center.y, ["3", "1", "4", "1", "5", "9"], color);
+    } else if (kind === "matrix") {
+      shape = createMatrixPrimitive(center.x, center.y, 4, 5, color);
+    } else if (kind === "graph-node") {
+      shape = createGraphNodePrimitive(center.x, center.y, String(this.nextGraphNodeNum++), color);
+    }
+    if (!shape) return null;
+    this.shapes.push(shape);
+    this.selectedShapeId = shape.id;
+    this.selectedImageId = null;
+    this.onCommitShapes(structuredClone(this.shapes));
+    this.renderHistory();
+    return shape;
+  }
+
+  insertTextAt(wx, wy, text, color = "#0f172a") {
+    if (!text || !String(text).trim()) return null;
+    const shape = createTextPrimitive(wx, wy, String(text), color, 22);
+    this.shapes.push(shape);
+    this.selectedShapeId = shape.id;
+    this.selectedImageId = null;
+    this.onCommitShapes(structuredClone(this.shapes));
+    this.renderHistory();
+    return shape;
   }
 
   rebuildOverviewIfNeeded() {
@@ -318,10 +393,11 @@ export class InfiniteWhiteboard {
     this.historyRenderCount += 1;
 
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    ctx.fillStyle = PAPER_BG;
+    const tpl = PAPER_TEMPLATES[this.paperTemplate] || PAPER_TEMPLATES.dot;
+    ctx.fillStyle = tpl.bg;
     ctx.fillRect(0, 0, this.cssWidth, this.cssHeight);
 
-    this.drawSubtleGrid(ctx);
+    this.drawPaperPattern(ctx, tpl);
 
     ctx.save();
     ctx.translate(this.viewport.offsetX, this.viewport.offsetY);
@@ -337,6 +413,13 @@ export class InfiniteWhiteboard {
       }
       if (img.id === this.selectedImageId) {
         this.drawImageSelectionBox(ctx, img);
+      }
+    }
+
+    for (const sh of this.shapes) {
+      renderShapeToContext(ctx, sh);
+      if (sh.id === this.selectedShapeId) {
+        this.drawImageSelectionBox(ctx, getShapeBounds(sh));
       }
     }
 
@@ -409,20 +492,50 @@ export class InfiniteWhiteboard {
       }
       ctx.restore();
     }
+    if (this.activeShape) {
+      const ctx = this.ctx;
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      ctx.save();
+      ctx.translate(this.viewport.offsetX, this.viewport.offsetY);
+      ctx.scale(this.viewport.zoom, this.viewport.zoom);
+      renderShapeToContext(ctx, this.activeShape);
+      ctx.restore();
+    }
     this.drawLaserTrail(this.ctx);
   }
 
-  drawSubtleGrid(ctx) {
+  drawPaperPattern(ctx, tpl) {
+    if (tpl.id === "blank") return;
     const step = 32 * this.viewport.zoom;
-    if (step < 12) return;
+    if (step < 10) return;
     const startX = ((this.viewport.offsetX % step) + step) % step;
     const startY = ((this.viewport.offsetY % step) + step) % step;
-    ctx.fillStyle = "rgba(100, 116, 139, 0.18)";
-    for (let x = startX; x < this.cssWidth; x += step) {
-      for (let y = startY; y < this.cssHeight; y += step) {
-        ctx.fillRect(x, y, 1.5, 1.5);
+
+    if (tpl.id === "dot" || tpl.id === "chalkboard") {
+      ctx.fillStyle = tpl.line;
+      for (let x = startX; x < this.cssWidth; x += step) {
+        for (let y = startY; y < this.cssHeight; y += step) {
+          ctx.fillRect(x, y, 1.5, 1.5);
+        }
+      }
+      return;
+    }
+    ctx.save();
+    ctx.strokeStyle = tpl.line;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    if (tpl.id === "grid") {
+      for (let x = startX; x < this.cssWidth; x += step) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, this.cssHeight);
       }
     }
+    for (let y = startY; y < this.cssHeight; y += step) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(this.cssWidth, y);
+    }
+    ctx.stroke();
+    ctx.restore();
   }
 
   drawImageSelectionBox(ctx, img) {
@@ -529,8 +642,26 @@ export class InfiniteWhiteboard {
           };
           return;
         }
+        const selectedShape = this.shapes.find((s) => s.id === this.selectedShapeId);
+        const shapeHandle = selectedShape
+          ? hitTestImageHandle(getShapeBounds(selectedShape), worldPt.x, worldPt.y, 12 / this.viewport.zoom)
+          : null;
+        if (selectedShape && shapeHandle) {
+          try { this.canvas.setPointerCapture(e.pointerId); } catch {}
+          this.shapeDragState = {
+            pointerId: e.pointerId,
+            mode: "resize",
+            handle: shapeHandle,
+            shapeId: selectedShape.id,
+            startWorld: worldPt,
+            origin: structuredClone(selectedShape)
+          };
+          return;
+        }
         const hitImg = hitTestImage(this.images, worldPt.x, worldPt.y);
+        const hitSh = hitImg ? null : hitTestShape(this.shapes, worldPt.x, worldPt.y);
         this.selectedImageId = hitImg ? hitImg.id : null;
+        this.selectedShapeId = hitSh ? hitSh.id : null;
         if (hitImg) {
           try { this.canvas.setPointerCapture(e.pointerId); } catch {}
           this.imageDragState = {
@@ -540,12 +671,52 @@ export class InfiniteWhiteboard {
             startWorld: worldPt,
             origin: { x: hitImg.x, y: hitImg.y, width: hitImg.width, height: hitImg.height }
           };
+        } else if (hitSh) {
+          try { this.canvas.setPointerCapture(e.pointerId); } catch {}
+          this.shapeDragState = {
+            pointerId: e.pointerId,
+            mode: "move",
+            shapeId: hitSh.id,
+            startWorld: worldPt,
+            origin: structuredClone(hitSh)
+          };
         }
         this.renderHistory();
         return;
       }
 
       this.selectedImageId = null;
+      this.selectedShapeId = null;
+
+      if (toolCfg.tool === "text") {
+        const text = typeof window.prompt === "function" ? window.prompt("输入白板文字标注：", "") : "示例文字";
+        if (text && text.trim()) {
+          this.insertTextAt(worldPt.x, worldPt.y, text.trim(), toolCfg.color);
+        }
+        return;
+      }
+
+      if (SHAPE_DRAW_TOOLS.has(toolCfg.tool)) {
+        try { this.canvas.setPointerCapture(e.pointerId); } catch {}
+        this.activeShape = {
+          id: `sh_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          type: toolCfg.tool,
+          pointerId: e.pointerId,
+          startX: worldPt.x,
+          startY: worldPt.y,
+          x: worldPt.x,
+          y: worldPt.y,
+          x2: worldPt.x,
+          y2: worldPt.y,
+          width: 0,
+          height: 0,
+          color: toolCfg.color,
+          strokeWidth: Math.max(2, toolCfg.width * 0.7),
+          rough: true
+        };
+        this.renderLiveFull();
+        return;
+      }
       const started = this.guard.begin(e);
       if (!started) return;
       try { this.canvas.setPointerCapture(e.pointerId); } catch {}
@@ -590,6 +761,53 @@ export class InfiniteWhiteboard {
         this.markGesture();
         this.onViewportChange({ ...this.viewport });
         this.renderHistory();
+        return;
+      }
+
+      if (this.shapeDragState && e.pointerId === this.shapeDragState.pointerId) {
+        const worldPt = this.screenToWorld(sx, sy);
+        const dx = worldPt.x - this.shapeDragState.startWorld.x;
+        const dy = worldPt.y - this.shapeDragState.startWorld.y;
+        const sh = this.shapes.find((s) => s.id === this.shapeDragState.shapeId);
+        if (sh) {
+          if (this.shapeDragState.mode === "move") {
+            moveShapeBy(sh, this.shapeDragState.origin, dx, dy);
+          } else {
+            resizeShapeByHandle(sh, this.shapeDragState.origin, this.shapeDragState.handle, dx, dy);
+          }
+          this.renderHistory();
+        }
+        return;
+      }
+
+      if (this.activeShape && e.pointerId === this.activeShape.pointerId) {
+        const worldPt = this.screenToWorld(sx, sy);
+        const sh = this.activeShape;
+        if (sh.type === "line" || sh.type === "arrow") {
+          sh.x2 = worldPt.x;
+          sh.y2 = worldPt.y;
+          if (e.shiftKey) {
+            const dx = sh.x2 - sh.x;
+            const dy = sh.y2 - sh.y;
+            const angle = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+            const len = Math.hypot(dx, dy);
+            sh.x2 = sh.x + Math.cos(angle) * len;
+            sh.y2 = sh.y + Math.sin(angle) * len;
+          }
+        } else {
+          let dx = worldPt.x - sh.startX;
+          let dy = worldPt.y - sh.startY;
+          if (e.shiftKey) {
+            const side = Math.max(Math.abs(dx), Math.abs(dy));
+            dx = Math.sign(dx || 1) * side;
+            dy = Math.sign(dy || 1) * side;
+          }
+          sh.x = dx >= 0 ? sh.startX : sh.startX + dx;
+          sh.y = dy >= 0 ? sh.startY : sh.startY + dy;
+          sh.width = Math.abs(dx);
+          sh.height = Math.abs(dy);
+        }
+        this.scheduleLiveRender();
         return;
       }
 
@@ -666,6 +884,27 @@ export class InfiniteWhiteboard {
       if (this.imageDragState && e.pointerId === this.imageDragState.pointerId) {
         this.imageDragState = null;
         this.onCommitImages(structuredClone(this.images));
+        return;
+      }
+      if (this.shapeDragState && e.pointerId === this.shapeDragState.pointerId) {
+        this.shapeDragState = null;
+        this.onCommitShapes(structuredClone(this.shapes));
+        return;
+      }
+      if (this.activeShape && e.pointerId === this.activeShape.pointerId) {
+        const sh = this.activeShape;
+        this.activeShape = null;
+        delete sh.pointerId;
+        delete sh.startX;
+        delete sh.startY;
+        const b = getShapeBounds(sh);
+        if (b.width >= 6 || b.height >= 6) {
+          this.shapes.push(sh);
+          this.selectedShapeId = sh.id;
+          this.renderHistory();
+          this.onCommitShapes(structuredClone(this.shapes));
+        }
+        this.clearLive();
         return;
       }
 

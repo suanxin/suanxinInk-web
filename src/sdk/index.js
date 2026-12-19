@@ -13,6 +13,7 @@ import {
   triggerFileDownload
 } from "./backup.js";
 import { ObsPerfHud } from "./perf-hud.js";
+import { ClassroomTimer } from "./timer.js";
 
 const WIDTH_PRESETS = [2.5, 4, 6.5];
 
@@ -45,7 +46,8 @@ export function mountSuanxinInk(options = {}) {
     eraserRadius: 14,
     lastActiveSurface: "web", // "web" | "whiteboard"
     zoom: 1,
-    hudVisible: false
+    hudVisible: false,
+    timerVisible: false
   };
 
   // --- 1. Inject minimal scoped layout styles for the Flex split shell ---
@@ -223,6 +225,13 @@ export function mountSuanxinInk(options = {}) {
     onCommitImages: (nextImages) => {
       store.commitBoardChange((page) => {
         page.images = nextImages;
+      });
+      store.persist();
+      syncToolbar();
+    },
+    onCommitShapes: (nextShapes) => {
+      store.commitBoardChange((page) => {
+        page.shapes = nextShapes;
       });
       store.persist();
       syncToolbar();
@@ -429,6 +438,7 @@ export function mountSuanxinInk(options = {}) {
     }
   });
 
+  const timer = new ClassroomTimer();
   const fileInputEl = document.createElement("input");
   fileInputEl.type = "file";
   fileInputEl.accept = ".json,application/json";
@@ -497,6 +507,8 @@ export function mountSuanxinInk(options = {}) {
       swapped: state.swapped,
       whiteboardLocked: snap.whiteboardLocked,
       hudVisible: state.hudVisible,
+      timerVisible: state.timerVisible,
+      paperTemplate: snap.activeBoardPage?.paperTemplate || "dot",
       tool: state.tool,
       penColor: state.penColor,
       hlColor: state.hlColor,
@@ -582,6 +594,7 @@ export function mountSuanxinInk(options = {}) {
     if (act === "clearBoard") {
       store.commitBoardChange((page) => {
         page.strokes = [];
+        page.shapes = [];
         page.images = [];
       });
       await whiteboard.loadPageData(store.getActiveBoardPage());
@@ -633,6 +646,32 @@ export function mountSuanxinInk(options = {}) {
       syncToolbar();
       return;
     }
+    if (act === "toggleTimer") {
+      state.timerVisible = timer.toggle();
+      syncToolbar();
+      return;
+    }
+    if (act.startsWith("paper:")) {
+      const tpl = act.slice(6);
+      store.getActiveBoardPage().paperTemplate = tpl;
+      whiteboard.setPaperTemplate(tpl);
+      await store.persist();
+      syncToolbar();
+      return;
+    }
+    if (act.startsWith("insert:")) {
+      const kind = act.slice(7);
+      if (state.mode === "web") {
+        state.mode = "split";
+        applyLayout();
+      }
+      state.lastActiveSurface = "whiteboard";
+      state.tool = "browse";
+      applyLayout();
+      whiteboard.insertAlgorithmPrimitive(kind, state.penColor);
+      toolbar.showToast("已插入教学图元（可直接拖拽移动或缩放）");
+      return;
+    }
   }
 
   // --- 9. Keyboard Shortcuts & System Screenshot Ctrl+V Paste ---
@@ -660,7 +699,7 @@ export function mountSuanxinInk(options = {}) {
       return;
     }
     if (e.key === "Delete" || e.key === "Backspace") {
-      if (whiteboard.deleteSelectedImage()) {
+      if (whiteboard.deleteSelectedItem()) {
         e.preventDefault();
       }
       return;
@@ -754,6 +793,7 @@ export function mountSuanxinInk(options = {}) {
     webLayer,
     whiteboard,
     perfHud,
+    timer,
     setMode: (mode) => handleAction(`mode:${mode}`),
     setTool: (tool) => handleAction(`tool:${tool}`),
     swapSides: () => handleAction("swap"),
@@ -781,6 +821,7 @@ export function mountSuanxinInk(options = {}) {
       webLaserCanvas.remove();
       fileInputEl.remove();
       perfHud.destroy();
+      timer.destroy();
       webLayer.destroy();
       whiteboard.destroy();
       toolbar.destroy();

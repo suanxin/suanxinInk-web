@@ -11,7 +11,9 @@ function makeEmptyBoardPage(index = 1) {
     pageId: `page_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     title: `白板 ${index}`,
     strokes: [],
+    shapes: [],
     images: [], // { id, blobId, x, y, width, height }
+    paperTemplate: "dot",
     viewport: { offsetX: 0, offsetY: 0, zoom: 1 }
   };
 }
@@ -276,6 +278,7 @@ export class SdkDocumentStore {
     this.boardUndo.push({
       pageIndex: this.activeBoardIndex,
       strokes: structuredClone(page.strokes),
+      shapes: structuredClone(page.shapes || []),
       images: structuredClone(page.images)
     });
     if (this.boardUndo.length > this.maxUndo) this.boardUndo.shift();
@@ -291,10 +294,12 @@ export class SdkDocumentStore {
     this.boardRedo.push({
       pageIndex: prev.pageIndex,
       strokes: structuredClone(curPage.strokes),
+      shapes: structuredClone(curPage.shapes || []),
       images: structuredClone(curPage.images)
     });
     this.activeBoardIndex = prev.pageIndex;
     curPage.strokes = prev.strokes;
+    curPage.shapes = prev.shapes || [];
     curPage.images = prev.images;
     return true;
   }
@@ -307,10 +312,12 @@ export class SdkDocumentStore {
     this.boardUndo.push({
       pageIndex: next.pageIndex,
       strokes: structuredClone(curPage.strokes),
+      shapes: structuredClone(curPage.shapes || []),
       images: structuredClone(curPage.images)
     });
     this.activeBoardIndex = next.pageIndex;
     curPage.strokes = next.strokes;
+    curPage.shapes = next.shapes || [];
     curPage.images = next.images;
     return true;
   }

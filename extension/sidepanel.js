@@ -3,6 +3,7 @@
 import { SdkDocumentStore, createSdkIndexedDbStorage, createSdkMemoryStorage } from "./shared/src/sdk/storage.js";
 import { InfiniteWhiteboard } from "./shared/src/sdk/whiteboard.js";
 import { HL_COLORS, PEN_COLORS } from "./shared/src/sdk/toolbar.js";
+import { PAPER_TEMPLATES } from "./shared/src/sdk/shapes.js";
 import {
   exportStorageToBackupJson,
   exportWhiteboardPageToPngBlob,
@@ -16,6 +17,8 @@ const storage = typeof indexedDB !== "undefined"
   ? createSdkIndexedDbStorage("suanxin_ink_ext_board_v1")
   : createSdkMemoryStorage();
 
+const PAPER_ORDER = ["dot", "grid", "ruled", "blank", "chalkboard"];
+
 const state = {
   annotateEnabled: false,
   tool: "pen",
@@ -24,7 +27,8 @@ const state = {
   penWidth: 4,
   hlWidth: 22,
   eraserRadius: 14,
-  zoom: 1
+  zoom: 1,
+  paperTemplate: "dot"
 };
 
 const boardWrap = document.getElementById("board-wrap");
@@ -54,7 +58,8 @@ const whiteboard = new InfiniteWhiteboard({
     tool: state.tool,
     color: state.tool === "highlighter" ? state.hlColor : state.penColor,
     width: state.tool === "highlighter" ? state.hlWidth : state.penWidth,
-    eraserRadius: state.eraserRadius
+    eraserRadius: state.eraserRadius,
+    rough: true
   }),
   loadImageBlob: (blobId) => storage.getBlob(blobId),
   onViewportChange: (vp) => {
@@ -69,6 +74,11 @@ const whiteboard = new InfiniteWhiteboard({
   },
   onCommitImages: (nextImages) => {
     store.commitBoardChange((page) => { page.images = nextImages; });
+    store.persist();
+    syncUi();
+  },
+  onCommitShapes: (nextShapes) => {
+    store.commitBoardChange((page) => { page.shapes = nextShapes; });
     store.persist();
     syncUi();
   }
@@ -93,6 +103,7 @@ function pushSharedState(onResult) {
 
 function syncUi() {
   const snap = store.getSnapshot();
+  state.paperTemplate = snap.activeBoardPage?.paperTemplate || "dot";
   const setActive = (act, on) => {
     const el = topbar.querySelector(`[data-act="${act}"]`);
     if (el) el.classList.toggle("active", Boolean(on));
@@ -104,12 +115,21 @@ function syncUi() {
     annBtn.classList.toggle("on-green", state.annotateEnabled);
   }
 
+  const paperBtn = topbar.querySelector('[data-act="cyclePaper"]');
+  if (paperBtn) {
+    const tpl = PAPER_TEMPLATES[state.paperTemplate] || PAPER_TEMPLATES.dot;
+    paperBtn.textContent = `纸底:${tpl.label}`;
+  }
+
   setActive("lockBoard", snap.whiteboardLocked);
   setActive("tool:pen", state.tool === "pen");
   setActive("tool:highlighter", state.tool === "highlighter");
   setActive("tool:eraser", state.tool === "eraser");
   setActive("tool:laser", state.tool === "laser");
   setActive("tool:browse", state.tool === "browse");
+  setActive("tool:arrow", state.tool === "arrow");
+  setActive("tool:rect", state.tool === "rect");
+  setActive("tool:ellipse", state.tool === "ellipse");
   setActive("width:2.5", state.penWidth === 2.5);
   setActive("width:4", state.penWidth === 4);
   setActive("width:6.5", state.penWidth === 6.5);
@@ -200,6 +220,23 @@ async function handleAction(act) {
     syncUi();
     return;
   }
+  if (act.startsWith("algo:")) {
+    const kind = act.slice(5);
+    state.tool = "browse";
+    whiteboard.insertAlgorithmPrimitive(kind);
+    syncUi();
+    return;
+  }
+  if (act === "cyclePaper") {
+    const idx = PAPER_ORDER.indexOf(state.paperTemplate);
+    const nextTpl = PAPER_ORDER[(idx + 1) % PAPER_ORDER.length];
+    state.paperTemplate = nextTpl;
+    whiteboard.setPaperTemplate(nextTpl);
+    store.commitBoardChange((page) => { page.paperTemplate = nextTpl; });
+    await store.persist();
+    syncUi();
+    return;
+  }
   if (act.startsWith("color:")) {
     const hex = act.slice(6);
     if (state.tool === "highlighter") state.hlColor = hex;
@@ -240,7 +277,7 @@ async function handleAction(act) {
     return;
   }
   if (act === "clearBoard") {
-    store.commitBoardChange((page) => { page.strokes = []; page.images = []; });
+    store.commitBoardChange((page) => { page.strokes = []; page.images = []; page.shapes = []; });
     await whiteboard.loadPageData(store.getActiveBoardPage());
     await store.persist();
     syncUi();
@@ -330,7 +367,7 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (e.key === "Delete" || e.key === "Backspace") {
-    if (whiteboard.deleteSelectedImage()) e.preventDefault();
+    if (whiteboard.deleteSelectedItem()) e.preventDefault();
     return;
   }
   if (!e.ctrlKey && !e.metaKey && !e.altKey) {

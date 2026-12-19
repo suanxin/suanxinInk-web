@@ -18,7 +18,9 @@ const SHARED_FILES = [
   "src/sdk/whiteboard.js",
   "src/sdk/backup.js",
   "src/sdk/perf-hud.js",
-  "src/sdk/toolbar.js"
+  "src/sdk/toolbar.js",
+  "src/sdk/shapes.js",
+  "src/sdk/timer.js"
 ];
 
 fs.rmSync(destRoot, { recursive: true, force: true });
