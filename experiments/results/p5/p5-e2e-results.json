@@ -1,0 +1,50 @@
+{
+  "verifiedAt": "2026-12-19T14:36:07.345Z",
+  "consoleErrors": [],
+  "rightClickBoardPan": {
+    "dx": 90,
+    "dy": 50
+  },
+  "rightClickWebScroll": {
+    "before": 100,
+    "after": 200,
+    "delta": 100
+  },
+  "exportedPng": {
+    "type": "image/png",
+    "size": 20994
+  },
+  "backupRoundtrip": {
+    "exportedPages": 1,
+    "exportedBlobs": 1,
+    "wipedCount": 0,
+    "importRes": {
+      "importedPages": 1,
+      "importedBlobs": 1
+    },
+    "restoredWebCount": 1,
+    "restoredBoardStrokes": 1,
+    "restoredBoardImages": 1
+  },
+  "hudVisible": true,
+  "endurance": {
+    "finalBoardStrokes": 61,
+    "enduranceMs": 57.4,
+    "webStats": {
+      "pageWidth": 800,
+      "pageHeight": 1423,
+      "dpr": 1,
+      "bandHeight": 1024,
+      "totalBands": 2,
+      "activeBands": 1,
+      "activeBandIndices": [
+        0
+      ],
+      "strokeCount": 1,
+      "allocatedPixels": 819200,
+      "estimatedVramMB": 3.13,
+      "fullPageVramMB": 4.34,
+      "scrollRedrawCount": 0
+    }
+  }
+}

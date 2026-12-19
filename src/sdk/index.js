@@ -5,7 +5,16 @@ import { createSpaUrlWatcher } from "../p3/url-router.js";
 import { PointerStrokeGuard } from "./input-guard.js";
 import { SdkDocumentStore, createSdkIndexedDbStorage, createSdkMemoryStorage } from "./storage.js";
 import { InfiniteWhiteboard } from "./whiteboard.js";
-import { ShadowToolbar } from "./toolbar.js";
+import { HL_COLORS, PEN_COLORS, ShadowToolbar } from "./toolbar.js";
+import {
+  exportStorageToBackupJson,
+  exportWhiteboardPageToPngBlob,
+  importBackupJsonToStorage,
+  triggerFileDownload
+} from "./backup.js";
+import { ObsPerfHud } from "./perf-hud.js";
+
+const WIDTH_PRESETS = [2.5, 4, 6.5];
 
 /**
  * Single-entry, framework-agnostic Web SDK for suanxin.xyz.
@@ -35,7 +44,8 @@ export function mountSuanxinInk(options = {}) {
     hlWidth: 22,
     eraserRadius: 14,
     lastActiveSurface: "web", // "web" | "whiteboard"
-    zoom: 1
+    zoom: 1,
+    hudVisible: false
   };
 
   // --- 1. Inject minimal scoped layout styles for the Flex split shell ---
@@ -219,11 +229,12 @@ export function mountSuanxinInk(options = {}) {
     }
   });
 
-  // --- 6. Webpage Input Handlers (using hardened PointerStrokeGuard) ---
+  // --- 6. Webpage Input Handlers (Hardened GAOMON M6 Guard + Right-Click Side-Button Scroll) ---
   const webGuard = new PointerStrokeGuard();
   let webActiveStroke = null;
   let webEraserPrev = null;
   let webEraserChanged = false;
+  let webPanState = null;
 
   function toWebPoint(e, pressure) {
     const rect = webStageEl.getBoundingClientRect();
@@ -237,9 +248,25 @@ export function mountSuanxinInk(options = {}) {
   webInputEl.addEventListener("pointerdown", (e) => {
     if (state.tool === "browse") return;
     state.lastActiveSurface = "web";
+
+    // GAOMON M6 right-click side button (button === 2) drags to scroll the webpage effortlessly
+    if (e.button === 2 || e.button === 1) {
+      e.preventDefault();
+      try { webInputEl.setPointerCapture(e.pointerId); } catch {}
+      webPanState = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        origScrollLeft: webPaneEl.scrollLeft,
+        origScrollTop: webPaneEl.scrollTop
+      };
+      webInputEl.style.cursor = "grabbing";
+      return;
+    }
+
     const started = webGuard.begin(e);
     if (!started) return;
-    webInputEl.setPointerCapture(e.pointerId);
+    try { webInputEl.setPointerCapture(e.pointerId); } catch {}
 
     if (state.tool === "laser") {
       webLaserPoints.push({ x: e.clientX, y: e.clientY, t: performance.now() });
@@ -269,6 +296,12 @@ export function mountSuanxinInk(options = {}) {
   });
 
   webInputEl.addEventListener("pointermove", (e) => {
+    if (webPanState && e.pointerId === webPanState.pointerId) {
+      webPaneEl.scrollLeft = webPanState.origScrollLeft - (e.clientX - webPanState.startX);
+      webPaneEl.scrollTop = webPanState.origScrollTop - (e.clientY - webPanState.startY);
+      return;
+    }
+
     const accepted = webGuard.acceptMove(e);
     if (!accepted) return;
 
@@ -298,6 +331,12 @@ export function mountSuanxinInk(options = {}) {
   });
 
   const handleWebEnd = (e, isCancel) => {
+    if (webPanState && e.pointerId === webPanState.pointerId) {
+      webPanState = null;
+      webInputEl.style.cursor = "crosshair";
+      return;
+    }
+
     const ended = webGuard.end(e, isCancel);
     if (!ended.matched) return;
 
@@ -361,7 +400,7 @@ export function mountSuanxinInk(options = {}) {
   let dividerDragging = false;
   dividerEl.addEventListener("pointerdown", (e) => {
     dividerDragging = true;
-    dividerEl.setPointerCapture(e.pointerId);
+    try { dividerEl.setPointerCapture(e.pointerId); } catch {}
   });
   dividerEl.addEventListener("pointermove", (e) => {
     if (!dividerDragging) return;
@@ -376,9 +415,77 @@ export function mountSuanxinInk(options = {}) {
     dividerDragging = false;
   });
 
-  // --- 8. Shadow DOM Toolbar & Actions ---
+  // --- 8. OBS Perf HUD + Backup Import File Input + Shadow DOM Toolbar ---
+  const perfHud = new ObsPerfHud({
+    getMetrics: () => {
+      const ws = webLayer.getStats();
+      return {
+        activeBands: ws.activeBands,
+        estimatedVramMB: ws.estimatedVramMB,
+        webStrokes: ws.strokeCount,
+        boardStrokes: whiteboard.strokes.length,
+        historyRenderCount: whiteboard.historyRenderCount
+      };
+    }
+  });
+
+  const fileInputEl = document.createElement("input");
+  fileInputEl.type = "file";
+  fileInputEl.accept = ".json,application/json";
+  fileInputEl.style.display = "none";
+  document.body.appendChild(fileInputEl);
+
   const toolbar = new ShadowToolbar({
     onAction: (act) => handleAction(act)
+  });
+
+  async function exportWhiteboardPng(download = true) {
+    const page = store.getActiveBoardPage();
+    const blob = await exportWhiteboardPageToPngBlob(page, whiteboard.bitmapCache, {
+      fallbackWidth: whiteboard.cssWidth || 1280,
+      fallbackHeight: whiteboard.cssHeight || 720
+    });
+    if (download) {
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+      triggerFileDownload(blob, `suanxin-board-p${store.activeBoardIndex + 1}-${stamp}.png`);
+      toolbar.showToast("已导出当前白板高清 PNG");
+    }
+    return blob;
+  }
+
+  async function exportBackupJson(download = true) {
+    await store.persist();
+    const payload = await exportStorageToBackupJson(storage);
+    if (download) {
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+      triggerFileDownload(blob, `suanxin-ink-backup-${stamp}.json`);
+      toolbar.showToast(`已备份 ${payload.pageCount} 个页面 / ${payload.blobCount} 张截图`);
+    }
+    return payload;
+  }
+
+  async function importBackupJson(payload) {
+    const res = await importBackupJsonToStorage(storage, payload);
+    const snap = await store.loadCurrent();
+    webLayer.setStrokes(snap.webStrokes);
+    await whiteboard.loadPageData(snap.activeBoardPage);
+    syncToolbar();
+    toolbar.showToast(`已恢复 ${res.importedPages} 个页面 / ${res.importedBlobs} 张截图`);
+    return res;
+  }
+
+  fileInputEl.addEventListener("change", async () => {
+    const file = fileInputEl.files?.[0];
+    fileInputEl.value = "";
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const json = JSON.parse(text);
+      await importBackupJson(json);
+    } catch (err) {
+      toolbar.showToast(`恢复失败: ${err.message || "文件格式错误"}`, 3500);
+    }
   });
 
   function syncToolbar() {
@@ -389,6 +496,7 @@ export function mountSuanxinInk(options = {}) {
       mode: state.mode,
       swapped: state.swapped,
       whiteboardLocked: snap.whiteboardLocked,
+      hudVisible: state.hudVisible,
       tool: state.tool,
       penColor: state.penColor,
       hlColor: state.hlColor,
@@ -508,6 +616,23 @@ export function mountSuanxinInk(options = {}) {
       whiteboard.resetView();
       return;
     }
+    if (act === "exportPng") {
+      await exportWhiteboardPng(true);
+      return;
+    }
+    if (act === "exportBackup") {
+      await exportBackupJson(true);
+      return;
+    }
+    if (act === "importBackup") {
+      fileInputEl.click();
+      return;
+    }
+    if (act === "toggleHud") {
+      state.hudVisible = perfHud.toggle();
+      syncToolbar();
+      return;
+    }
   }
 
   // --- 9. Keyboard Shortcuts & System Screenshot Ctrl+V Paste ---
@@ -517,6 +642,11 @@ export function mountSuanxinInk(options = {}) {
 
     if (e.code === "Space") {
       whiteboard.setSpacePressed(true);
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "p") {
+      e.preventDefault();
+      handleAction("toggleHud");
       return;
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
@@ -542,6 +672,25 @@ export function mountSuanxinInk(options = {}) {
       else if (k === "e") handleAction("tool:eraser");
       else if (k === "l") handleAction("tool:laser");
       else if (k === "v") handleAction("tool:browse");
+      else if (e.key === "Tab") {
+        e.preventDefault();
+        toolbar.toggleCollapse();
+      } else if (e.key === "PageUp") {
+        e.preventDefault();
+        handleAction("pagePrev");
+      } else if (e.key === "PageDown") {
+        e.preventDefault();
+        handleAction("pageNext");
+      } else if (e.key === "[" || e.key === "]") {
+        const idx = WIDTH_PRESETS.indexOf(state.penWidth);
+        const cur = idx >= 0 ? idx : 1;
+        const nextIdx = e.key === "[" ? Math.max(0, cur - 1) : Math.min(WIDTH_PRESETS.length - 1, cur + 1);
+        handleAction(`width:${WIDTH_PRESETS[nextIdx]}`);
+      } else if (/^[1-5]$/.test(e.key)) {
+        const palette = state.tool === "highlighter" ? HL_COLORS : PEN_COLORS;
+        const chosen = palette[Number(e.key) - 1];
+        if (chosen) handleAction(`color:${chosen.hex}`);
+      }
     }
   };
 
@@ -555,7 +704,7 @@ export function mountSuanxinInk(options = {}) {
       applyLayout();
     }
     state.lastActiveSurface = "whiteboard";
-    state.tool = "browse"; // Switch to select mode so user can immediately move/resize the screenshot
+    state.tool = "browse";
     applyLayout();
 
     const blobId = `blob_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -604,6 +753,7 @@ export function mountSuanxinInk(options = {}) {
     store,
     webLayer,
     whiteboard,
+    perfHud,
     setMode: (mode) => handleAction(`mode:${mode}`),
     setTool: (tool) => handleAction(`tool:${tool}`),
     swapSides: () => handleAction("swap"),
@@ -613,6 +763,10 @@ export function mountSuanxinInk(options = {}) {
     },
     addBoardPage: () => handleAction("pageAdd"),
     pasteImageBlob,
+    exportWhiteboardPng,
+    exportBackupJson,
+    importBackupJson,
+    togglePerfHud: () => handleAction("toggleHud"),
     getState: () => ({
       ...state,
       store: store.getSnapshot()
@@ -625,6 +779,8 @@ export function mountSuanxinInk(options = {}) {
       window.removeEventListener("resize", resizeWebLaser);
       if (webLaserRaf) cancelAnimationFrame(webLaserRaf);
       webLaserCanvas.remove();
+      fileInputEl.remove();
+      perfHud.destroy();
       webLayer.destroy();
       whiteboard.destroy();
       toolbar.destroy();

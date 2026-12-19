@@ -495,9 +495,9 @@ export class InfiniteWhiteboard {
       this.onActiveSurface("whiteboard");
       const { sx, sy } = getLocal(e);
 
-      if (e.button === 1 || (this.spacePressed && e.button === 0)) {
+      if (e.button === 1 || e.button === 2 || (this.spacePressed && e.button === 0)) {
         e.preventDefault();
-        this.canvas.setPointerCapture(e.pointerId);
+        try { this.canvas.setPointerCapture(e.pointerId); } catch {}
         this.panState = {
           pointerId: e.pointerId,
           startSx: sx,
@@ -518,7 +518,7 @@ export class InfiniteWhiteboard {
         const selected = this.images.find((i) => i.id === this.selectedImageId);
         const handle = hitTestImageHandle(selected, worldPt.x, worldPt.y, 12 / this.viewport.zoom);
         if (selected && handle) {
-          this.canvas.setPointerCapture(e.pointerId);
+          try { this.canvas.setPointerCapture(e.pointerId); } catch {}
           this.imageDragState = {
             pointerId: e.pointerId,
             mode: "resize",
@@ -532,7 +532,7 @@ export class InfiniteWhiteboard {
         const hitImg = hitTestImage(this.images, worldPt.x, worldPt.y);
         this.selectedImageId = hitImg ? hitImg.id : null;
         if (hitImg) {
-          this.canvas.setPointerCapture(e.pointerId);
+          try { this.canvas.setPointerCapture(e.pointerId); } catch {}
           this.imageDragState = {
             pointerId: e.pointerId,
             mode: "move",
@@ -548,7 +548,7 @@ export class InfiniteWhiteboard {
       this.selectedImageId = null;
       const started = this.guard.begin(e);
       if (!started) return;
-      this.canvas.setPointerCapture(e.pointerId);
+      try { this.canvas.setPointerCapture(e.pointerId); } catch {}
 
       if (toolCfg.tool === "laser") {
         this.laserPoints.push({ sx, sy, t: performance.now() });
@@ -744,6 +744,7 @@ export class InfiniteWhiteboard {
     if (this.liveRaf) cancelAnimationFrame(this.liveRaf);
     if (this.laserRaf) cancelAnimationFrame(this.laserRaf);
     clearTimeout(this.gestureTimer);
+    this.bitmapCache.clear();
     this.historyCanvas.remove();
     this.canvas.remove();
   }

@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: Apache-2.0
+
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { createSdkMemoryStorage } from "../src/sdk/storage.js";
+import {
+  computeWhiteboardPageBounds,
+  exportStorageToBackupJson,
+  importBackupJsonToStorage
+} from "../src/sdk/backup.js";
+import { snapToolbarPosition } from "../src/sdk/toolbar.js";
+
+test("P5 JSON backup roundtrip preserves URL pages, strokes, and binary media blobs", async () => {
+  const srcStorage = createSdkMemoryStorage();
+  const sampleBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3, 4]);
+  await srcStorage.saveBlob("blob_img_1", new Blob([sampleBytes], { type: "image/png" }));
+  await srcStorage.savePage("https://suanxin.xyz/problem/1001", {
+    webStrokes: [{ id: "w1", tool: "pen", color: "#dc2626", width: 4, points: [{ x: 10, y: 20, pressure: 0.5 }] }],
+    boardPages: [{
+      pageId: "p1",
+      title: "白板 1",
+      strokes: [{ id: "b1", tool: "pen", color: "#2563eb", width: 4, points: [{ x: 30, y: 40, pressure: 0.6 }] }],
+      images: [{ id: "img1", blobId: "blob_img_1", x: 100, y: 120, width: 200, height: 100 }],
+      viewport: { offsetX: -50, offsetY: 20, zoom: 1.25 }
+    }],
+    activeBoardIndex: 0
+  });
+
+  const backup = await exportStorageToBackupJson(srcStorage);
+  assert.equal(backup.schema, "suanxin-ink-backup-v1");
+  assert.equal(backup.pageCount, 1);
+  assert.equal(backup.blobCount, 1);
+
+  const dstStorage = createSdkMemoryStorage();
+  const imported = await importBackupJsonToStorage(dstStorage, backup);
+  assert.equal(imported.importedPages, 1);
+  assert.equal(imported.importedBlobs, 1);
+
+  const restoredPage = await dstStorage.getPage("https://suanxin.xyz/problem/1001");
+  assert.equal(restoredPage.webStrokes[0].id, "w1");
+  assert.equal(restoredPage.boardPages[0].strokes[0].id, "b1");
+  assert.equal(restoredPage.boardPages[0].images[0].blobId, "blob_img_1");
+
+  const restoredBlob = await dstStorage.getBlob("blob_img_1");
+  assert.ok(restoredBlob);
+  const restoredBytes = new Uint8Array(await restoredBlob.arrayBuffer());
+  assert.deepEqual(Array.from(restoredBytes), Array.from(sampleBytes));
+});
+
+test("P5 backup importer rejects invalid schema payloads", async () => {
+  const storage = createSdkMemoryStorage();
+  await assert.rejects(
+    () => importBackupJsonToStorage(storage, { schema: "wrong-v0", pages: [] }),
+    /schema/
+  );
+});
+
+test("P5 computeWhiteboardPageBounds covers strokes and images with fallback for empty page", () => {
+  const empty = computeWhiteboardPageBounds({ strokes: [], images: [] }, 1000, 600);
+  assert.equal(empty.empty, true);
+  assert.equal(empty.width, 1000);
+  assert.equal(empty.height, 600);
+
+  const filled = computeWhiteboardPageBounds({
+    strokes: [{ points: [{ x: 50, y: 60 }, { x: 250, y: 160 }], width: 4 }],
+    images: [{ x: 400, y: 300, width: 100, height: 80 }]
+  });
+  assert.equal(filled.empty, false);
+  assert.ok(filled.minX < 50);
+  assert.ok(filled.minY < 60);
+  assert.ok(filled.minX + filled.width >= 500);
+  assert.ok(filled.minY + filled.height >= 380);
+});
+
+test("P5 snapToolbarPosition clamps inside viewport and snaps to nearest edge", () => {
+  const topSnap = snapToolbarPosition(300, 22, 600, 40, 1280, 800, 14);
+  assert.equal(topSnap.edge, "top");
+  assert.equal(topSnap.top, 14);
+
+  const bottomSnap = snapToolbarPosition(300, 740, 600, 40, 1280, 800, 14);
+  assert.equal(bottomSnap.edge, "bottom");
+  assert.equal(bottomSnap.top, 800 - 40 - 14);
+
+  const leftSnap = snapToolbarPosition(-50, 380, 400, 40, 1280, 800, 14);
+  assert.equal(leftSnap.edge, "left");
+  assert.equal(leftSnap.left, 14);
+});
