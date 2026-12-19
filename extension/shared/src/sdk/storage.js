@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { normalizeUrlKey } from "../p3/url-router.js";
+import { migrateLegacyShapes } from "./shapes.js";
 
 const DEFAULT_DB_NAME = "suanxin_ink_sdk_v1";
 const STORE_PAGES = "url_pages";
@@ -85,6 +86,7 @@ export function createSdkIndexedDbStorage(dbName = DEFAULT_DB_NAME) {
       const record = {
         urlKey,
         webStrokes: payload.webStrokes || [],
+        webShapes: payload.webShapes || [],
         boardPages: payload.boardPages || [makeEmptyBoardPage(1)],
         activeBoardIndex: payload.activeBoardIndex ?? 0,
         updatedAt: Date.now()
@@ -158,6 +160,7 @@ export class SdkDocumentStore {
     this.whiteboardLocked = false;
 
     this.webStrokes = [];
+    this.webShapes = [];
     this.boardPages = [makeEmptyBoardPage(1)];
     this.activeBoardIndex = 0;
 
@@ -179,12 +182,13 @@ export class SdkDocumentStore {
   async loadCurrent() {
     const saved = await this.storage.getPage(this.currentUrlKey);
     this.webStrokes = saved?.webStrokes ? structuredClone(saved.webStrokes) : [];
+    this.webShapes = saved?.webShapes ? migrateLegacyShapes(structuredClone(saved.webShapes)) : [];
     this.webUndo = [];
     this.webRedo = [];
 
     if (!this.whiteboardLocked) {
       this.boardPages = saved?.boardPages?.length
-        ? structuredClone(saved.boardPages)
+        ? structuredClone(saved.boardPages).map((bp) => ({ ...bp, shapes: migrateLegacyShapes(bp.shapes || []) }))
         : [makeEmptyBoardPage(1)];
       this.activeBoardIndex = Math.min(
         Math.max(0, saved?.activeBoardIndex ?? 0),
@@ -201,6 +205,8 @@ export class SdkDocumentStore {
     const curExisting = await this.storage.getPage(this.currentUrlKey);
     await this.storage.savePage(this.currentUrlKey, {
       webStrokes: this.webStrokes,
+      webShapes: this.webShapes,
+      webShapes: this.webShapes,
       boardPages: this.whiteboardOwnerKey === this.currentUrlKey
         ? this.boardPages
         : (curExisting?.boardPages || [makeEmptyBoardPage(1)]),
@@ -213,6 +219,7 @@ export class SdkDocumentStore {
       const ownerExisting = await this.storage.getPage(this.whiteboardOwnerKey);
       await this.storage.savePage(this.whiteboardOwnerKey, {
         webStrokes: ownerExisting?.webStrokes || [],
+        webShapes: ownerExisting?.webShapes || [],
         boardPages: this.boardPages,
         activeBoardIndex: this.activeBoardIndex
       });
@@ -228,12 +235,13 @@ export class SdkDocumentStore {
     this.currentUrlKey = nextKey;
     const saved = await this.storage.getPage(this.currentUrlKey);
     this.webStrokes = saved?.webStrokes ? structuredClone(saved.webStrokes) : [];
+    this.webShapes = saved?.webShapes ? migrateLegacyShapes(structuredClone(saved.webShapes)) : [];
     this.webUndo = [];
     this.webRedo = [];
 
     if (!this.whiteboardLocked) {
       this.boardPages = saved?.boardPages?.length
-        ? structuredClone(saved.boardPages)
+        ? structuredClone(saved.boardPages).map((bp) => ({ ...bp, shapes: migrateLegacyShapes(bp.shapes || []) }))
         : [makeEmptyBoardPage(1)];
       this.activeBoardIndex = Math.min(
         Math.max(0, saved?.activeBoardIndex ?? 0),
@@ -251,24 +259,40 @@ export class SdkDocumentStore {
   }
 
   // --- Independent Undo / Redo for Webpage Annotations ---
-  commitWebChange(nextWebStrokes) {
-    this.webUndo.push(structuredClone(this.webStrokes));
+  commitWebChange(nextWebStrokes, nextWebShapes = null) {
+    this.webUndo.push({
+      strokes: structuredClone(this.webStrokes),
+      shapes: structuredClone(this.webShapes)
+    });
     if (this.webUndo.length > this.maxUndo) this.webUndo.shift();
     this.webRedo = [];
     this.webStrokes = structuredClone(nextWebStrokes);
+    if (nextWebShapes !== null) {
+      this.webShapes = structuredClone(nextWebShapes);
+    }
   }
 
   undoWeb() {
     if (this.webUndo.length === 0) return false;
-    this.webRedo.push(structuredClone(this.webStrokes));
-    this.webStrokes = this.webUndo.pop();
+    this.webRedo.push({
+      strokes: structuredClone(this.webStrokes),
+      shapes: structuredClone(this.webShapes)
+    });
+    const prev = this.webUndo.pop();
+    this.webStrokes = Array.isArray(prev) ? prev : prev.strokes;
+    this.webShapes = Array.isArray(prev) ? [] : (prev.shapes || []);
     return true;
   }
 
   redoWeb() {
     if (this.webRedo.length === 0) return false;
-    this.webUndo.push(structuredClone(this.webStrokes));
-    this.webStrokes = this.webRedo.pop();
+    this.webUndo.push({
+      strokes: structuredClone(this.webStrokes),
+      shapes: structuredClone(this.webShapes)
+    });
+    const next = this.webRedo.pop();
+    this.webStrokes = Array.isArray(next) ? next : next.strokes;
+    this.webShapes = Array.isArray(next) ? [] : (next.shapes || []);
     return true;
   }
 

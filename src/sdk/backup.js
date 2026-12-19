@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { computeStrokeBBox, renderStrokeToContext } from "../p3/band-model.js";
-import { PAPER_TEMPLATES, getShapeBounds, renderShapeToContext } from "./shapes.js";
+import { PAPER_TEMPLATES, getShapeVisualBounds, renderShapeToContext } from "./shapes.js";
 
 const BACKUP_SCHEMA = "suanxin-ink-backup-v1";
 const PAPER_BG = "#f7f4ec";
@@ -47,6 +47,9 @@ export async function exportStorageToBackupJson(storage) {
     for (const bp of boardPages) {
       for (const img of bp.images || []) {
         if (img && img.blobId) blobIds.add(img.blobId);
+      }
+      for (const sh of bp.shapes || []) {
+        if (sh && sh.snapshotBlobId) blobIds.add(sh.snapshotBlobId);
       }
     }
   }
@@ -96,6 +99,7 @@ export async function importBackupJsonToStorage(storage, payload) {
     if (!record || typeof record.urlKey !== "string" || !record.urlKey) continue;
     await storage.savePage(record.urlKey, {
       webStrokes: Array.isArray(record.webStrokes) ? record.webStrokes : [],
+      webShapes: Array.isArray(record.webShapes) ? record.webShapes : [],
       boardPages: Array.isArray(record.boardPages) && record.boardPages.length > 0 ? record.boardPages : undefined,
       activeBoardIndex: Number.isInteger(record.activeBoardIndex) ? record.activeBoardIndex : 0
     });
@@ -125,7 +129,7 @@ export function computeWhiteboardPageBounds(page, fallbackWidth = 1280, fallback
 
   const shapes = page?.shapes || [];
   for (const sh of shapes) {
-    const b = getShapeBounds(sh);
+    const b = getShapeVisualBounds(sh);
     if (b.x < minX) minX = b.x;
     if (b.y < minY) minY = b.y;
     if (b.x + b.width > maxX) maxX = b.x + b.width;
@@ -198,7 +202,7 @@ export async function exportWhiteboardPageToPngBlob(page, bitmapCache, options =
     }
   }
   for (const sh of page?.shapes || []) {
-    renderShapeToContext(ctx, sh);
+    renderShapeToContext(ctx, sh, { bitmapCache });
   }
   for (const s of page?.strokes || []) {
     renderStrokeToContext(ctx, s);

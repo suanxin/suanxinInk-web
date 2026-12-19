@@ -8,6 +8,7 @@ import {
   hitTestStrokesBySegment,
   renderStrokeToContext
 } from "./band-model.js";
+import { getShapeVisualBounds, hitTestSingleShape, renderShapeToContext } from "../sdk/shapes.js";
 
 /**
  * Segmented transparent DOM-positioned Canvas overlay.
@@ -26,6 +27,7 @@ export class SegmentedAnnotationLayer {
     this.onStatsChange = options.onStatsChange || (() => {});
 
     this.strokes = [];
+    this.shapes = [];
     this.bands = new Map(); // bandIndex -> { canvas, ctx, top, height, pixelWidth, pixelHeight, strokeIds: Set }
     this.scrollRedrawCount = 0; // Should ALWAYS remain 0
 
@@ -55,6 +57,7 @@ export class SegmentedAnnotationLayer {
     this.liveTop = 0;
     this.liveHeight = 0;
     this.pendingLiveStroke = null;
+    this.pendingLiveShape = null;
     this.liveRaf = null;
     this.overlayEl.appendChild(this.liveCanvas);
 
@@ -204,8 +207,63 @@ export class SegmentedAnnotationLayer {
     renderStrokeToContext(this.liveCtx, stroke, { offsetY: top });
   }
 
+  updateLiveShape(shape) {
+    this.pendingLiveShape = shape;
+    if (!shape) {
+      this.clearLiveStroke();
+      return;
+    }
+    const { width, height, dpr } = this.getPageMetrics();
+    const vb = getShapeVisualBounds(shape);
+    const pad = 24;
+    const top = Math.max(0, Math.floor(vb.y - pad));
+    const bottom = Math.min(height, Math.ceil(vb.y + vb.height + pad));
+    const liveH = Math.max(64, bottom - top);
+    const targetPW = Math.max(1, Math.round(width * dpr));
+    const targetPH = Math.max(1, Math.round(liveH * dpr));
+    this.liveCanvas.style.top = `${top}px`;
+    this.liveCanvas.style.width = `${width}px`;
+    this.liveCanvas.style.height = `${liveH}px`;
+    if (this.liveCanvas.width !== targetPW || this.liveCanvas.height !== targetPH) {
+      this.liveCanvas.width = targetPW;
+      this.liveCanvas.height = targetPH;
+    }
+    this.liveTop = top;
+    this.liveHeight = liveH;
+    this.liveCtx.setTransform(dpr, 0, 0, dpr, 0, -top * dpr);
+    this.liveCtx.clearRect(0, top, width, liveH);
+    renderShapeToContext(this.liveCtx, shape);
+  }
+
+  getShapeBandRange(shape, totalBands) {
+    const vb = getShapeVisualBounds(shape);
+    return getStrokeBandRange(
+      { minX: vb.x, minY: vb.y, maxX: vb.x + vb.width, maxY: vb.y + vb.height },
+      this.bandHeight,
+      totalBands
+    );
+  }
+
+  commitShape(shape) {
+    if (!shape) return;
+    const { totalBands } = this.getPageMetrics();
+    const range = this.getShapeBandRange(shape, totalBands);
+    this.shapes.push(shape);
+    for (const bandIndex of range.indices) {
+      const band = this.ensureBand(bandIndex);
+      if (!band) continue;
+      band.ctx.save();
+      band.ctx.setTransform(band.dpr, 0, 0, band.dpr, 0, -band.top * band.dpr);
+      renderShapeToContext(band.ctx, shape);
+      band.ctx.restore();
+    }
+    this.clearLiveStroke();
+    this.emitStats();
+  }
+
   clearLiveStroke() {
     this.pendingLiveStroke = null;
+    this.pendingLiveShape = null;
     if (this.liveRaf) {
       cancelAnimationFrame(this.liveRaf);
       this.liveRaf = null;
@@ -239,8 +297,23 @@ export class SegmentedAnnotationLayer {
 
   eraseBySegment(x1, y1, x2, y2, eraserRadius = 12) {
     const hitIds = hitTestStrokesBySegment(this.strokes, x1, y1, x2, y2, eraserRadius);
-    if (hitIds.length === 0) return [];
+    const hitShapeIds = [];
+    const steps = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / Math.max(4, eraserRadius * 0.5)));
+    for (const sh of this.shapes) {
+      if (sh.locked) continue;
+      let hit = false;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        if (hitTestSingleShape(sh, x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, eraserRadius, { forEraser: true })) {
+          hit = true;
+          break;
+        }
+      }
+      if (hit) hitShapeIds.push(sh.id);
+    }
+    if (hitIds.length === 0 && hitShapeIds.length === 0) return [];
     const hitSet = new Set(hitIds);
+    const hitShapeSet = new Set(hitShapeIds);
     const affectedBands = new Set();
     const { totalBands } = this.getPageMetrics();
 
@@ -255,11 +328,22 @@ export class SegmentedAnnotationLayer {
     }
     this.strokes = remaining;
 
+    const remainingShapes = [];
+    for (const sh of this.shapes) {
+      if (hitShapeSet.has(sh.id)) {
+        const range = this.getShapeBandRange(sh, totalBands);
+        for (const b of range.indices) affectedBands.add(b);
+      } else {
+        remainingShapes.push(sh);
+      }
+    }
+    this.shapes = remainingShapes;
+
     for (const bandIndex of affectedBands) {
       this.redrawBand(bandIndex);
     }
     this.emitStats();
-    return hitIds;
+    return [...hitIds, ...hitShapeIds];
   }
 
   redrawBand(bandIndex) {
@@ -271,7 +355,14 @@ export class SegmentedAnnotationLayer {
         intersecting.push(stroke);
       }
     }
-    if (intersecting.length === 0) {
+    const intersectingShapes = [];
+    for (const sh of this.shapes) {
+      const range = this.getShapeBandRange(sh, totalBands);
+      if (bandIndex >= range.startBand && bandIndex <= range.endBand) {
+        intersectingShapes.push(sh);
+      }
+    }
+    if (intersecting.length === 0 && intersectingShapes.length === 0) {
       this.releaseBand(bandIndex);
       return;
     }
@@ -280,22 +371,37 @@ export class SegmentedAnnotationLayer {
     band.ctx.setTransform(band.dpr, 0, 0, band.dpr, 0, 0);
     band.ctx.clearRect(0, 0, band.width, band.height);
     band.strokeIds.clear();
+    for (const sh of intersectingShapes) {
+      band.ctx.save();
+      band.ctx.setTransform(band.dpr, 0, 0, band.dpr, 0, -band.top * band.dpr);
+      renderShapeToContext(band.ctx, sh);
+      band.ctx.restore();
+    }
     for (const stroke of intersecting) {
       band.strokeIds.add(stroke.id);
       renderStrokeToContext(band.ctx, stroke, { offsetY: band.top });
     }
   }
 
-  setStrokes(nextStrokes) {
+  setStrokes(nextStrokes, nextShapes = null) {
     this.strokes = (nextStrokes || []).map((s) => ({
       ...s,
       bbox: s.bbox || computeStrokeBBox(s.points, (s.width || 4) * 0.6 + 2)
     }));
+    if (nextShapes !== null) {
+      this.shapes = structuredClone(nextShapes || []);
+    }
+    this.rebuildAllBands();
+  }
+
+  setShapes(nextShapes) {
+    this.shapes = structuredClone(nextShapes || []);
     this.rebuildAllBands();
   }
 
   clearAll() {
     this.strokes = [];
+    this.shapes = [];
     for (const idx of Array.from(this.bands.keys())) {
       this.releaseBand(idx);
     }
@@ -308,6 +414,17 @@ export class SegmentedAnnotationLayer {
       this.releaseBand(idx);
     }
     const { totalBands } = this.getPageMetrics();
+    for (const sh of this.shapes) {
+      const range = this.getShapeBandRange(sh, totalBands);
+      for (const bandIndex of range.indices) {
+        const band = this.ensureBand(bandIndex);
+        if (!band) continue;
+        band.ctx.save();
+        band.ctx.setTransform(band.dpr, 0, 0, band.dpr, 0, -band.top * band.dpr);
+        renderShapeToContext(band.ctx, sh);
+        band.ctx.restore();
+      }
+    }
     for (const stroke of this.strokes) {
       const range = getStrokeBandRange(stroke.bbox, this.bandHeight, totalBands);
       for (const bandIndex of range.indices) {
@@ -342,6 +459,7 @@ export class SegmentedAnnotationLayer {
       activeBands: this.bands.size,
       activeBandIndices,
       strokeCount: this.strokes.length,
+      shapeCount: this.shapes.length,
       allocatedPixels,
       estimatedVramMB: Number(estimatedVramMB.toFixed(2)),
       fullPageVramMB: Number(fullPageVramMB.toFixed(2)),

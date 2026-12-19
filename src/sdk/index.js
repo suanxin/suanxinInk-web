@@ -7,6 +7,13 @@ import { SdkDocumentStore, createSdkIndexedDbStorage, createSdkMemoryStorage } f
 import { InfiniteWhiteboard } from "./whiteboard.js";
 import { HL_COLORS, PEN_COLORS, ShadowToolbar } from "./toolbar.js";
 import {
+  createDiamondPrimitive,
+  createEllipsePrimitive,
+  createLinePrimitive,
+  createRectPrimitive
+} from "./shapes.js";
+import { getItemObject } from "./selection.js";
+import {
   exportStorageToBackupJson,
   exportWhiteboardPageToPngBlob,
   importBackupJsonToStorage,
@@ -16,6 +23,7 @@ import { ObsPerfHud } from "./perf-hud.js";
 import { ClassroomTimer } from "./timer.js";
 
 const WIDTH_PRESETS = [2.5, 4, 6.5];
+const WEB_SHAPE_TOOLS = new Set(["line", "arrow", "rect", "diamond", "ellipse"]);
 
 /**
  * Single-entry, framework-agnostic Web SDK for suanxin.xyz.
@@ -38,12 +46,15 @@ export function mountSuanxinInk(options = {}) {
     mode: options.initialMode || options.defaultMode || "split", // "web" | "split" | "whiteboard"
     splitRatio: options.defaultSplitRatio ?? 0.52,
     swapped: false,
-    tool: options.initialTool || "pen", // "pen" | "highlighter" | "eraser" | "laser" | "browse"
+    tool: options.initialTool || "pen",
     penColor: "#dc2626",
     hlColor: "#fde047",
     penWidth: 4,
     hlWidth: 22,
     eraserRadius: 14,
+    fillHatch: false,
+    smartShape: false,
+    tempInk: false,
     lastActiveSurface: "web", // "web" | "whiteboard"
     zoom: 1,
     hudVisible: false,
@@ -108,7 +119,6 @@ export function mountSuanxinInk(options = {}) {
   shellEl.appendChild(boardPaneEl);
   document.body.appendChild(shellEl);
 
-  // Strategy A (Frozen from P3): lock webpage content reading width so split resizing never reflows annotations
   if (lockedReadingWidth > 0) {
     webStageEl.style.width = `${lockedReadingWidth}px`;
     webStageEl.style.minWidth = `${lockedReadingWidth}px`;
@@ -196,7 +206,11 @@ export function mountSuanxinInk(options = {}) {
       tool: state.tool,
       color: state.tool === "highlighter" ? state.hlColor : state.penColor,
       width: state.tool === "highlighter" ? state.hlWidth : state.penWidth,
-      eraserRadius: state.eraserRadius
+      eraserRadius: state.eraserRadius,
+      fillHatch: state.fillHatch,
+      smartShape: state.smartShape,
+      tempInk: state.tempInk,
+      rough: true
     };
   }
 
@@ -213,6 +227,15 @@ export function mountSuanxinInk(options = {}) {
       state.zoom = vp.zoom;
       const page = store.getActiveBoardPage();
       page.viewport = { ...vp };
+      syncToolbar();
+    },
+    onCommitPage: (nextPage) => {
+      store.commitBoardChange((page) => {
+        page.strokes = nextPage.strokes;
+        page.shapes = nextPage.shapes;
+        page.images = nextPage.images;
+      });
+      store.persist();
       syncToolbar();
     },
     onCommitStrokes: (nextStrokes) => {
@@ -238,9 +261,10 @@ export function mountSuanxinInk(options = {}) {
     }
   });
 
-  // --- 6. Webpage Input Handlers (Hardened GAOMON M6 Guard + Right-Click Side-Button Scroll) ---
+  // --- 6. Webpage Input Handlers (Hardened GAOMON M6 Guard + Cross-Band Geometry + Right-Click Scroll) ---
   const webGuard = new PointerStrokeGuard();
   let webActiveStroke = null;
+  let webActiveShape = null;
   let webEraserPrev = null;
   let webEraserChanged = false;
   let webPanState = null;
@@ -293,9 +317,32 @@ export function mountSuanxinInk(options = {}) {
     }
 
     const cfg = getToolConfig();
+
+    // Webpage cross-band geometry (Batch D / R12)
+    if (WEB_SHAPE_TOOLS.has(cfg.tool)) {
+      let sh = null;
+      if (cfg.tool === "line" || cfg.tool === "arrow") {
+        sh = createLinePrimitive(cfg.tool, pt.x, pt.y, pt.x, pt.y, cfg.color, cfg.width);
+      } else if (cfg.tool === "rect") {
+        sh = createRectPrimitive(pt.x, pt.y, 0, 0, cfg.color, cfg.width, cfg.fillHatch);
+      } else if (cfg.tool === "diamond") {
+        sh = createDiamondPrimitive(pt.x, pt.y, 0, 0, cfg.color, cfg.width, cfg.fillHatch);
+      } else if (cfg.tool === "ellipse") {
+        sh = createEllipsePrimitive(pt.x, pt.y, 0, 0, cfg.color, cfg.width, cfg.fillHatch);
+      }
+      if (sh) {
+        sh.startX = pt.x;
+        sh.startY = pt.y;
+        sh.originTool = cfg.tool;
+        webActiveShape = sh;
+        webLayer.updateLiveShape(webActiveShape);
+      }
+      return;
+    }
+
     webActiveStroke = {
       id: `web_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      tool: cfg.tool,
+      tool: cfg.tool === "highlighter" ? "highlighter" : "pen",
       color: cfg.color,
       width: cfg.width,
       alpha: cfg.tool === "highlighter" ? 0.36 : 1,
@@ -328,6 +375,36 @@ export function mountSuanxinInk(options = {}) {
       return;
     }
 
+    if (webActiveShape) {
+      const pt = toWebPoint(e, accepted.pressure);
+      const sx = webActiveShape.startX;
+      const sy = webActiveShape.startY;
+      let dx = pt.x - sx;
+      let dy = pt.y - sy;
+      if (webActiveShape.originTool === "line" || webActiveShape.originTool === "arrow") {
+        if (e.shiftKey) {
+          const ang = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+          const dist = Math.hypot(dx, dy);
+          dx = Math.cos(ang) * dist;
+          dy = Math.sin(ang) * dist;
+        }
+        webActiveShape.x2 = sx + dx;
+        webActiveShape.y2 = sy + dy;
+      } else {
+        if (e.shiftKey) {
+          const side = Math.max(Math.abs(dx), Math.abs(dy));
+          dx = Math.sign(dx || 1) * side;
+          dy = Math.sign(dy || 1) * side;
+        }
+        webActiveShape.x = Math.min(sx, sx + dx);
+        webActiveShape.y = Math.min(sy, sy + dy);
+        webActiveShape.width = Math.abs(dx);
+        webActiveShape.height = Math.abs(dy);
+      }
+      webLayer.updateLiveShape(webActiveShape);
+      return;
+    }
+
     if (!webActiveStroke) return;
     const coalesced = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [e];
     const list = coalesced.length > 0 ? coalesced : [e];
@@ -353,9 +430,32 @@ export function mountSuanxinInk(options = {}) {
       webEraserPrev = null;
       if (webEraserChanged) {
         webEraserChanged = false;
-        store.commitWebChange(webLayer.strokes);
+        store.commitWebChange(webLayer.strokes, webLayer.shapes);
         store.persist();
         syncToolbar();
+      }
+      return;
+    }
+
+    if (webActiveShape) {
+      const sh = webActiveShape;
+      webActiveShape = null;
+      const tool = sh.originTool;
+      delete sh.startX;
+      delete sh.startY;
+      delete sh.originTool;
+      const valid = !isCancel && (
+        tool === "line" || tool === "arrow"
+          ? Math.hypot(sh.x2 - sh.x, sh.y2 - sh.y) >= 5
+          : Math.max(sh.width, sh.height) >= 5
+      );
+      if (valid) {
+        webLayer.commitShape(sh);
+        store.commitWebChange(webLayer.strokes, webLayer.shapes);
+        store.persist();
+        syncToolbar();
+      } else {
+        webLayer.clearLiveShape();
       }
       return;
     }
@@ -365,7 +465,7 @@ export function mountSuanxinInk(options = {}) {
       webActiveStroke = null;
       if (!isCancel || stroke.points.length >= 2) {
         webLayer.commitStroke(stroke);
-        store.commitWebChange(webLayer.strokes);
+        store.commitWebChange(webLayer.strokes, webLayer.shapes);
         store.persist();
         syncToolbar();
       } else {
@@ -479,6 +579,7 @@ export function mountSuanxinInk(options = {}) {
     const res = await importBackupJsonToStorage(storage, payload);
     const snap = await store.loadCurrent();
     webLayer.setStrokes(snap.webStrokes);
+    webLayer.setShapes(snap.webShapes || []);
     await whiteboard.loadPageData(snap.activeBoardPage);
     syncToolbar();
     toolbar.showToast(`已恢复 ${res.importedPages} 个页面 / ${res.importedBlobs} 张截图`);
@@ -513,6 +614,9 @@ export function mountSuanxinInk(options = {}) {
       penColor: state.penColor,
       hlColor: state.hlColor,
       penWidth: state.penWidth,
+      fillHatch: state.fillHatch,
+      smartShape: state.smartShape,
+      tempInk: state.tempInk,
       canUndo,
       canRedo,
       activeBoardIndex: snap.activeBoardIndex,
@@ -548,18 +652,49 @@ export function mountSuanxinInk(options = {}) {
       const hex = act.slice(6);
       if (state.tool === "highlighter") state.hlColor = hex;
       else state.penColor = hex;
+      if (state.lastActiveSurface === "whiteboard") {
+        whiteboard.applyColorToSelection(hex);
+      }
       syncToolbar();
       return;
     }
     if (act.startsWith("width:")) {
       state.penWidth = Number(act.slice(6));
+      if (state.lastActiveSurface === "whiteboard") {
+        whiteboard.applyWidthToSelection(state.penWidth);
+      }
       syncToolbar();
+      return;
+    }
+    if (act === "toggleFillHatch") {
+      state.fillHatch = !state.fillHatch;
+      whiteboard.toggleSelectionHatch();
+      syncToolbar();
+      return;
+    }
+    if (act === "toggleSmartShape") {
+      state.smartShape = !state.smartShape;
+      toolbar.showToast(state.smartShape ? "智能图形已开启（落笔停顿 300ms 规整）" : "智能图形已关闭");
+      syncToolbar();
+      return;
+    }
+    if (act === "toggleTempInk") {
+      state.tempInk = !state.tempInk;
+      toolbar.showToast(state.tempInk ? "临时笔已开启（1.8 秒后自动淡出）" : "临时笔已关闭");
+      syncToolbar();
+      return;
+    }
+    if (act === "resetCounters") {
+      whiteboard.resetNodeCounter();
+      whiteboard.resetStepCounter();
+      toolbar.showToast("节点与步骤编号已重置为 1");
       return;
     }
     if (act === "undo") {
       if (state.lastActiveSurface === "web") {
         if (store.undoWeb()) {
           webLayer.setStrokes(store.webStrokes);
+          webLayer.setShapes(store.webShapes);
           await store.persist();
         }
       } else if (store.undoBoard()) {
@@ -573,6 +708,7 @@ export function mountSuanxinInk(options = {}) {
       if (state.lastActiveSurface === "web") {
         if (store.redoWeb()) {
           webLayer.setStrokes(store.webStrokes);
+          webLayer.setShapes(store.webShapes);
           await store.persist();
         }
       } else if (store.redoBoard()) {
@@ -583,23 +719,21 @@ export function mountSuanxinInk(options = {}) {
       return;
     }
     if (act === "clearWeb") {
-      if (webLayer.strokes.length > 0) {
+      if (webLayer.strokes.length > 0 || webLayer.shapes.length > 0) {
         webLayer.clearAll();
-        store.commitWebChange([]);
+        store.commitWebChange([], []);
         await store.persist();
         syncToolbar();
       }
       return;
     }
     if (act === "clearBoard") {
-      store.commitBoardChange((page) => {
-        page.strokes = [];
-        page.shapes = [];
-        page.images = [];
-      });
-      await whiteboard.loadPageData(store.getActiveBoardPage());
-      await store.persist();
-      syncToolbar();
+      // Preserve locked items (R10)
+      const removed = whiteboard.clearUnlocked();
+      if (removed) {
+        await store.persist();
+        syncToolbar();
+      }
       return;
     }
     if (act === "pagePrev") {
@@ -678,17 +812,30 @@ export function mountSuanxinInk(options = {}) {
       state.lastActiveSurface = "whiteboard";
       state.tool = "browse";
       applyLayout();
-      whiteboard.insertAlgorithmPrimitive(kind, state.penColor);
-      toolbar.showToast("已插入教学图元（可直接拖拽移动或缩放）");
+      if (kind === "web-card") {
+        whiteboard.insertWebCard("", "互动课件");
+        toolbar.showToast("已插入网页卡片（双击或点「激活」打开地址栏）");
+      } else {
+        whiteboard.insertAlgorithmPrimitive(kind, state.penColor);
+        toolbar.showToast("已插入教学图元（双击可原位编辑）");
+      }
       return;
     }
   }
 
   // --- 9. Keyboard Shortcuts & System Screenshot Ctrl+V Paste ---
   const onKeyDown = (e) => {
+    if (whiteboard.inlineEditor?.isOpen()) return;
     const tag = (e.target?.tagName || "").toLowerCase();
     if (tag === "input" || tag === "textarea" || e.target?.isContentEditable) return;
 
+    if (e.key === "Escape") {
+      if (whiteboard.webCardCtrl?.activeCard) {
+        whiteboard.webCardCtrl.deactivate();
+        e.preventDefault();
+      }
+      return;
+    }
     if (e.code === "Space") {
       whiteboard.setSpacePressed(true);
       return;
@@ -708,10 +855,34 @@ export function mountSuanxinInk(options = {}) {
       handleAction("redo");
       return;
     }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") {
+      if (whiteboard.cloneSelection()) e.preventDefault();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "l") {
+      e.preventDefault();
+      handleAction("lockImage");
+      return;
+    }
     if (e.key === "Delete" || e.key === "Backspace") {
       if (whiteboard.deleteSelectedItem()) {
         e.preventDefault();
       }
+      return;
+    }
+    if (e.key === "Enter" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (whiteboard.selection.length === 1 && whiteboard.selection[0].kind === "shape") {
+        const sh = getItemObject(whiteboard.selection[0], whiteboard.getPageModel());
+        if (sh && !sh.locked) {
+          e.preventDefault();
+          whiteboard.openEditorForShape(sh);
+          return;
+        }
+      }
+    }
+    if (e.shiftKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "n") {
+      e.preventDefault();
+      handleAction("resetCounters");
       return;
     }
     if (!e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -721,6 +892,16 @@ export function mountSuanxinInk(options = {}) {
       else if (k === "e") handleAction("tool:eraser");
       else if (k === "l") handleAction("tool:laser");
       else if (k === "v") handleAction("tool:browse");
+      else if (k === "i") handleAction("tool:line");
+      else if (k === "a") handleAction("tool:arrow");
+      else if (k === "r") handleAction("tool:rect");
+      else if (k === "d") handleAction("tool:diamond");
+      else if (k === "o") handleAction("tool:ellipse");
+      else if (k === "t") handleAction("tool:text");
+      else if (k === "s") handleAction("tool:array");
+      else if (k === "g") handleAction("tool:matrix");
+      else if (k === "n") handleAction("tool:graph-node");
+      else if (k === "f") handleAction("toggleFillHatch");
       else if (e.key === "Tab") {
         e.preventDefault();
         toolbar.toggleCollapse();
@@ -762,6 +943,7 @@ export function mountSuanxinInk(options = {}) {
   }
 
   const onPaste = async (e) => {
+    if (whiteboard.inlineEditor?.isOpen()) return;
     const items = e.clipboardData?.items;
     if (!items) return;
     for (const item of items) {
@@ -785,6 +967,7 @@ export function mountSuanxinInk(options = {}) {
     if (!keyChanged) return;
     const { snapshot } = await store.switchUrl(url);
     webLayer.setStrokes(snapshot.webStrokes);
+    webLayer.setShapes(snapshot.webShapes || []);
     await whiteboard.loadPageData(snapshot.activeBoardPage);
     syncToolbar();
   }, options.normalizeUrlOptions);
@@ -792,6 +975,7 @@ export function mountSuanxinInk(options = {}) {
   // Initial state hydration
   const readyPromise = store.loadCurrent().then(async (snap) => {
     webLayer.setStrokes(snap.webStrokes);
+    webLayer.setShapes(snap.webShapes || []);
     await whiteboard.loadPageData(snap.activeBoardPage);
     applyLayout();
     return snap;

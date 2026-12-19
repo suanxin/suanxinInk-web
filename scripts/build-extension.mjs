@@ -20,6 +20,11 @@ const SHARED_FILES = [
   "src/sdk/perf-hud.js",
   "src/sdk/toolbar.js",
   "src/sdk/shapes.js",
+  "src/sdk/connectors.js",
+  "src/sdk/selection.js",
+  "src/sdk/inline-editor.js",
+  "src/sdk/ink-recognizer.js",
+  "src/sdk/web-card.js",
   "src/sdk/timer.js"
 ];
 

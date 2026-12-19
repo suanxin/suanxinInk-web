@@ -1,5 +1,5 @@
 {
-  "verifiedAt": "2026-12-19T13:40:49.309Z",
+  "verifiedAt": "2026-12-19T16:41:52.482Z",
   "consoleErrors": [],
   "exp1State": {
     "counts": {
@@ -23,6 +23,7 @@
     "activeBands": 0,
     "activeBandIndices": [],
     "strokeCount": 0,
+    "shapeCount": 0,
     "allocatedPixels": 0,
     "estimatedVramMB": 0,
     "fullPageVramMB": 48.23,
@@ -41,6 +42,7 @@
         1
       ],
       "strokeCount": 1,
+      "shapeCount": 0,
       "allocatedPixels": 1761280,
       "estimatedVramMB": 6.72,
       "fullPageVramMB": 48.23,
@@ -94,7 +96,7 @@
     "before": 500,
     "erasedCount": 26,
     "after": 474,
-    "dtMs": 2.6
+    "dtMs": 2.5
   },
   "lockedSwitchCheck": {
     "urlKey": "http://p3lab.test/p3.html?problem=1002",

@@ -4,6 +4,7 @@ import { SdkDocumentStore, createSdkIndexedDbStorage, createSdkMemoryStorage } f
 import { InfiniteWhiteboard } from "./shared/src/sdk/whiteboard.js";
 import { HL_COLORS, PEN_COLORS } from "./shared/src/sdk/toolbar.js";
 import { PAPER_TEMPLATES } from "./shared/src/sdk/shapes.js";
+import { getItemObject } from "./shared/src/sdk/selection.js";
 import {
   exportStorageToBackupJson,
   exportWhiteboardPageToPngBlob,
@@ -27,6 +28,9 @@ const state = {
   penWidth: 4,
   hlWidth: 22,
   eraserRadius: 14,
+  fillHatch: false,
+  smartShape: false,
+  tempInk: false,
   zoom: 1,
   paperTemplate: "dot"
 };
@@ -59,12 +63,24 @@ const whiteboard = new InfiniteWhiteboard({
     color: state.tool === "highlighter" ? state.hlColor : state.penColor,
     width: state.tool === "highlighter" ? state.hlWidth : state.penWidth,
     eraserRadius: state.eraserRadius,
+    fillHatch: state.fillHatch,
+    smartShape: state.smartShape,
+    tempInk: state.tempInk,
     rough: true
   }),
   loadImageBlob: (blobId) => storage.getBlob(blobId),
   onViewportChange: (vp) => {
     state.zoom = vp.zoom;
     store.getActiveBoardPage().viewport = { ...vp };
+    syncUi();
+  },
+  onCommitPage: (nextPage) => {
+    store.commitBoardChange((page) => {
+      page.strokes = nextPage.strokes;
+      page.shapes = nextPage.shapes;
+      page.images = nextPage.images;
+    });
+    store.persist();
     syncUi();
   },
   onCommitStrokes: (nextStrokes) => {
@@ -94,7 +110,8 @@ function pushSharedState(onResult) {
       hlColor: state.hlColor,
       penWidth: state.penWidth,
       hlWidth: state.hlWidth,
-      eraserRadius: state.eraserRadius
+      eraserRadius: state.eraserRadius,
+      fillHatch: state.fillHatch
     }
   }, (resp) => {
     if (onResult) onResult(resp);
@@ -127,9 +144,19 @@ function syncUi() {
   setActive("tool:eraser", state.tool === "eraser");
   setActive("tool:laser", state.tool === "laser");
   setActive("tool:browse", state.tool === "browse");
+  setActive("tool:line", state.tool === "line");
   setActive("tool:arrow", state.tool === "arrow");
   setActive("tool:rect", state.tool === "rect");
+  setActive("tool:diamond", state.tool === "diamond");
   setActive("tool:ellipse", state.tool === "ellipse");
+  setActive("tool:text", state.tool === "text");
+  setActive("tool:array", state.tool === "array");
+  setActive("tool:matrix", state.tool === "matrix");
+  setActive("tool:graph-node", state.tool === "graph-node");
+  setActive("tool:step-badge", state.tool === "step-badge");
+  setActive("toggleFillHatch", state.fillHatch);
+  setActive("toggleSmartShape", state.smartShape);
+  setActive("toggleTempInk", state.tempInk);
   setActive("width:2.5", state.penWidth === 2.5);
   setActive("width:4", state.penWidth === 4);
   setActive("width:6.5", state.penWidth === 6.5);
@@ -227,6 +254,38 @@ async function handleAction(act) {
     syncUi();
     return;
   }
+  if (act === "insert:web-card") {
+    state.tool = "browse";
+    whiteboard.insertWebCard("", "互动课件");
+    syncUi();
+    showToast("已插入网页卡片（双击或点「激活」打开地址栏）");
+    return;
+  }
+  if (act === "toggleFillHatch") {
+    state.fillHatch = !state.fillHatch;
+    whiteboard.toggleSelectionHatch();
+    pushSharedState();
+    syncUi();
+    return;
+  }
+  if (act === "toggleSmartShape") {
+    state.smartShape = !state.smartShape;
+    showToast(state.smartShape ? "智能图形已开启（停顿300ms规整）" : "智能图形已关闭");
+    syncUi();
+    return;
+  }
+  if (act === "toggleTempInk") {
+    state.tempInk = !state.tempInk;
+    showToast(state.tempInk ? "临时笔已开启（1.8秒后淡出）" : "临时笔已关闭");
+    syncUi();
+    return;
+  }
+  if (act === "resetCounters") {
+    whiteboard.resetNodeCounter();
+    whiteboard.resetStepCounter();
+    showToast("节点与步骤编号已重置为 1");
+    return;
+  }
   if (act === "cyclePaper") {
     const idx = PAPER_ORDER.indexOf(state.paperTemplate);
     const nextTpl = PAPER_ORDER[(idx + 1) % PAPER_ORDER.length];
@@ -241,12 +300,14 @@ async function handleAction(act) {
     const hex = act.slice(6);
     if (state.tool === "highlighter") state.hlColor = hex;
     else state.penColor = hex;
+    whiteboard.applyColorToSelection(hex);
     pushSharedState();
     syncUi();
     return;
   }
   if (act.startsWith("width:")) {
     state.penWidth = Number(act.slice(6));
+    whiteboard.applyWidthToSelection(state.penWidth);
     pushSharedState();
     syncUi();
     return;
@@ -277,10 +338,10 @@ async function handleAction(act) {
     return;
   }
   if (act === "clearBoard") {
-    store.commitBoardChange((page) => { page.strokes = []; page.images = []; page.shapes = []; });
-    await whiteboard.loadPageData(store.getActiveBoardPage());
-    await store.persist();
-    syncUi();
+    if (whiteboard.clearUnlocked()) {
+      await store.persist();
+      syncUi();
+    }
     return;
   }
   if (act === "pagePrev") {
@@ -353,8 +414,17 @@ importFileEl.addEventListener("change", async () => {
   }
 });
 
-// Keyboard shortcuts inside Side Panel
+// Keyboard shortcuts inside Side Panel (strictly guarded against inline editor & IME)
 window.addEventListener("keydown", (e) => {
+  if (whiteboard.inlineEditor?.isOpen()) return;
+  const tag = (e.target?.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "textarea" || e.target?.isContentEditable) return;
+
+  if (e.key === "Escape" && whiteboard.webCardCtrl?.activeCard) {
+    whiteboard.webCardCtrl.deactivate();
+    e.preventDefault();
+    return;
+  }
   if (e.code === "Space") { whiteboard.setSpacePressed(true); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
     e.preventDefault();
@@ -366,8 +436,33 @@ window.addEventListener("keydown", (e) => {
     handleAction("redoBoard");
     return;
   }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") {
+    if (whiteboard.cloneSelection()) e.preventDefault();
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "l") {
+    e.preventDefault();
+    whiteboard.lockSelectedImage();
+    syncUi();
+    return;
+  }
   if (e.key === "Delete" || e.key === "Backspace") {
     if (whiteboard.deleteSelectedItem()) e.preventDefault();
+    return;
+  }
+  if (e.key === "Enter" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (whiteboard.selection.length === 1 && whiteboard.selection[0].kind === "shape") {
+      const sh = getItemObject(whiteboard.selection[0], whiteboard.getPageModel());
+      if (sh && !sh.locked) {
+        e.preventDefault();
+        whiteboard.openEditorForShape(sh);
+        return;
+      }
+    }
+  }
+  if (e.shiftKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "n") {
+    e.preventDefault();
+    handleAction("resetCounters");
     return;
   }
   if (!e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -377,12 +472,23 @@ window.addEventListener("keydown", (e) => {
     else if (k === "e") handleAction("tool:eraser");
     else if (k === "l") handleAction("tool:laser");
     else if (k === "v") handleAction("tool:browse");
+    else if (k === "i") handleAction("tool:line");
+    else if (k === "a") handleAction("tool:arrow");
+    else if (k === "r") handleAction("tool:rect");
+    else if (k === "d") handleAction("tool:diamond");
+    else if (k === "o") handleAction("tool:ellipse");
+    else if (k === "t") handleAction("tool:text");
+    else if (k === "s") handleAction("tool:array");
+    else if (k === "g") handleAction("tool:matrix");
+    else if (k === "n") handleAction("tool:graph-node");
+    else if (k === "f") handleAction("toggleFillHatch");
   }
 });
 window.addEventListener("keyup", (e) => {
   if (e.code === "Space") whiteboard.setSpacePressed(false);
 });
 window.addEventListener("paste", async (e) => {
+  if (whiteboard.inlineEditor?.isOpen()) return;
   const items = e.clipboardData?.items;
   if (!items) return;
   for (const item of items) {

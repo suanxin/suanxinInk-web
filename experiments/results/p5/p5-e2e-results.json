@@ -1,5 +1,5 @@
 {
-  "verifiedAt": "2026-12-19T14:36:07.345Z",
+  "verifiedAt": "2026-12-19T16:41:56.998Z",
   "consoleErrors": [],
   "rightClickBoardPan": {
     "dx": 90,
@@ -12,7 +12,7 @@
   },
   "exportedPng": {
     "type": "image/png",
-    "size": 20994
+    "size": 20915
   },
   "backupRoundtrip": {
     "exportedPages": 1,
@@ -29,7 +29,7 @@
   "hudVisible": true,
   "endurance": {
     "finalBoardStrokes": 61,
-    "enduranceMs": 57.4,
+    "enduranceMs": 56.8,
     "webStats": {
       "pageWidth": 800,
       "pageHeight": 1423,
@@ -41,6 +41,7 @@
         0
       ],
       "strokeCount": 1,
+      "shapeCount": 0,
       "allocatedPixels": 819200,
       "estimatedVramMB": 3.13,
       "fullPageVramMB": 4.34,

@@ -4,14 +4,23 @@ import { SegmentedAnnotationLayer } from "./shared/src/p3/band-layer.js";
 import { createSpaUrlWatcher, normalizeUrlKey } from "./shared/src/p3/url-router.js";
 import { PointerStrokeGuard } from "./shared/src/sdk/input-guard.js";
 import { createSdkIndexedDbStorage, createSdkMemoryStorage } from "./shared/src/sdk/storage.js";
+import {
+  createDiamondPrimitive,
+  createEllipsePrimitive,
+  createLinePrimitive,
+  createRectPrimitive
+} from "./shared/src/sdk/shapes.js";
 import { findPrimaryScrollContainer } from "./scroll-target.js";
+
+const WEB_SHAPE_TOOLS = new Set(["line", "arrow", "rect", "diamond", "ellipse"]);
 
 /**
  * Content Script webpage annotation engine for arbitrary third-party websites
  * (Luogu, Codeforces, AtCoder, SPA docs, etc.).
- * Automatically mounts inside the page's real scrolling container so:
- *  1) Mouse wheel scrolling works natively even while annotation mode is active;
- *  2) Annotations scroll 1:1 with page content via browser-native compositing (0 JS redraws).
+ * Supports:
+ *  1) Mouse wheel scrolling natively even while annotation mode is active;
+ *  2) Annotations (strokes + cross-band shapes with 45° hatch fill) scroll 1:1 with page content;
+ *  3) Whole-stroke / whole-shape eraser + independent undo/redo/persistence.
  */
 export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runtime) {
   const storage = typeof indexedDB !== "undefined"
@@ -25,7 +34,8 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
     hlColor: "#fde047",
     penWidth: 4,
     hlWidth: 22,
-    eraserRadius: 14
+    eraserRadius: 14,
+    fillHatch: false
   };
 
   let currentUrlKey = normalizeUrlKey(window.location.href);
@@ -40,6 +50,7 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
 
   const guard = new PointerStrokeGuard();
   let activeStroke = null;
+  let activeShape = null;
   let eraserPrev = null;
   let eraserChanged = false;
   let panState = null;
@@ -50,7 +61,6 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
 
   function syncOverlayBounds() {
     if (!layer || !inputEl || !target) return;
-    // Temporarily collapse overlay/input height so we measure true content scrollHeight without feedback growth
     inputEl.style.width = "0px";
     inputEl.style.height = "0px";
     layer.overlayEl.style.width = "0px";
@@ -83,13 +93,13 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
 
   function ensureMounted(preferredTarget = null) {
     const resolved = preferredTarget || findPrimaryScrollContainer(document, window);
-    // If already mounted on the same container, just refresh bounds
     if (layer && target && target.mountEl === resolved.mountEl) {
       syncOverlayBounds();
       return;
     }
 
     const existingStrokes = layer ? structuredClone(layer.strokes) : [];
+    const existingShapes = layer ? structuredClone(layer.shapes) : [];
     unmountLayer();
 
     target = resolved;
@@ -146,15 +156,13 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
 
     syncOverlayBounds();
     bindInputEvents();
-    if (existingStrokes.length > 0) {
-      layer.setStrokes(existingStrokes);
-    }
+    if (existingStrokes.length > 0) layer.setStrokes(existingStrokes);
+    if (existingShapes.length > 0) layer.setShapes(existingShapes);
   }
 
-  // Dynamically detect if the user actually scrolls an inner container when strokes are empty
   const onAnyScroll = (e) => {
     const el = e.target;
-    if (!layer || layer.strokes.length > 0 || !el || el === document || el === window) return;
+    if (!layer || layer.strokes.length > 0 || layer.shapes.length > 0 || !el || el === document || el === window) return;
     if (!(el instanceof HTMLElement)) return;
     if (el === target?.scrollEl) return;
     if (el.scrollHeight <= el.clientHeight + 24) return;
@@ -205,10 +213,6 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
     }
   }
 
-  /**
-   * Measuring relative to layer.overlayEl.getBoundingClientRect() is mathematically exact
-   * for BOTH document-scrolling pages AND inner-container SPA scrolling pages!
-   */
   function toPagePoint(e, pressure) {
     const rect = layer.overlayEl.getBoundingClientRect();
     return {
@@ -218,17 +222,25 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
     };
   }
 
+  function snapshotLayer() {
+    return {
+      strokes: structuredClone(layer.strokes),
+      shapes: structuredClone(layer.shapes)
+    };
+  }
+
   async function saveCurrentUrl() {
     if (!layer) return;
     await storage.savePage(currentUrlKey, {
       webStrokes: layer.strokes,
+      webShapes: layer.shapes,
       boardPages: [],
       activeBoardIndex: 0
     });
   }
 
-  function pushUndo(prevStrokes) {
-    undoStack.push(structuredClone(prevStrokes));
+  function pushUndo(prevSnap) {
+    undoStack.push(prevSnap);
     if (undoStack.length > maxUndo) undoStack.shift();
     redoStack = [];
   }
@@ -247,7 +259,6 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
     inputEl.addEventListener("pointerdown", (e) => {
       if (!state.annotateEnabled || state.tool === "browse") return;
 
-      // GAOMON M6 right-click side button drags to scroll the real scroll container
       if (e.button === 2 || e.button === 1) {
         e.preventDefault();
         try { inputEl.setPointerCapture(e.pointerId); } catch {}
@@ -276,11 +287,33 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
       if (state.tool === "eraser") {
         eraserPrev = pt;
         eraserChanged = false;
-        const prevSnapshot = structuredClone(layer.strokes);
+        const prevSnap = snapshotLayer();
         const hit = layer.eraseBySegment(pt.x, pt.y, pt.x, pt.y, state.eraserRadius);
         if (hit.length > 0) {
-          pushUndo(prevSnapshot);
+          pushUndo(prevSnap);
           eraserChanged = true;
+        }
+        return;
+      }
+
+      // Cross-band webpage geometry (Batch D / R12)
+      if (WEB_SHAPE_TOOLS.has(state.tool)) {
+        let sh = null;
+        if (state.tool === "line" || state.tool === "arrow") {
+          sh = createLinePrimitive(state.tool, pt.x, pt.y, pt.x, pt.y, state.penColor, state.penWidth);
+        } else if (state.tool === "rect") {
+          sh = createRectPrimitive(pt.x, pt.y, 0, 0, state.penColor, state.penWidth, state.fillHatch);
+        } else if (state.tool === "diamond") {
+          sh = createDiamondPrimitive(pt.x, pt.y, 0, 0, state.penColor, state.penWidth, state.fillHatch);
+        } else if (state.tool === "ellipse") {
+          sh = createEllipsePrimitive(pt.x, pt.y, 0, 0, state.penColor, state.penWidth, state.fillHatch);
+        }
+        if (sh) {
+          sh.startX = pt.x;
+          sh.startY = pt.y;
+          sh.originTool = state.tool;
+          activeShape = sh;
+          layer.updateLiveShape(activeShape);
         }
         return;
       }
@@ -288,7 +321,7 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
       const isHl = state.tool === "highlighter";
       activeStroke = {
         id: `ext_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        tool: state.tool,
+        tool: isHl ? "highlighter" : "pen",
         color: isHl ? state.hlColor : state.penColor,
         width: isHl ? state.hlWidth : state.penWidth,
         alpha: isHl ? 0.36 : 1,
@@ -321,13 +354,43 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
 
       if (state.tool === "eraser" && eraserPrev) {
         const pt = toPagePoint(e, accepted.pressure);
-        const prevSnapshot = !eraserChanged ? structuredClone(layer.strokes) : null;
+        const prevSnap = !eraserChanged ? snapshotLayer() : null;
         const hit = layer.eraseBySegment(eraserPrev.x, eraserPrev.y, pt.x, pt.y, state.eraserRadius);
         if (hit.length > 0) {
-          if (prevSnapshot) pushUndo(prevSnapshot);
+          if (prevSnap) pushUndo(prevSnap);
           eraserChanged = true;
         }
         eraserPrev = pt;
+        return;
+      }
+
+      if (activeShape) {
+        const pt = toPagePoint(e, accepted.pressure);
+        const sx = activeShape.startX;
+        const sy = activeShape.startY;
+        let dx = pt.x - sx;
+        let dy = pt.y - sy;
+        if (activeShape.originTool === "line" || activeShape.originTool === "arrow") {
+          if (e.shiftKey) {
+            const ang = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+            const dist = Math.hypot(dx, dy);
+            dx = Math.cos(ang) * dist;
+            dy = Math.sin(ang) * dist;
+          }
+          activeShape.x2 = sx + dx;
+          activeShape.y2 = sy + dy;
+        } else {
+          if (e.shiftKey) {
+            const side = Math.max(Math.abs(dx), Math.abs(dy));
+            dx = Math.sign(dx || 1) * side;
+            dy = Math.sign(dy || 1) * side;
+          }
+          activeShape.x = Math.min(sx, sx + dx);
+          activeShape.y = Math.min(sy, sy + dy);
+          activeShape.width = Math.abs(dx);
+          activeShape.height = Math.abs(dy);
+        }
+        layer.updateLiveShape(activeShape);
         return;
       }
 
@@ -360,11 +423,33 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
         return;
       }
 
+      if (activeShape) {
+        const sh = activeShape;
+        activeShape = null;
+        const tool = sh.originTool;
+        delete sh.startX;
+        delete sh.startY;
+        delete sh.originTool;
+        const valid = !isCancel && (
+          tool === "line" || tool === "arrow"
+            ? Math.hypot(sh.x2 - sh.x, sh.y2 - sh.y) >= 5
+            : Math.max(sh.width, sh.height) >= 5
+        );
+        if (valid) {
+          pushUndo(snapshotLayer());
+          layer.commitShape(sh);
+          await saveCurrentUrl();
+        } else {
+          layer.clearLiveShape();
+        }
+        return;
+      }
+
       if (activeStroke) {
         const stroke = activeStroke;
         activeStroke = null;
         if (!isCancel || stroke.points.length >= 2) {
-          pushUndo(layer.strokes);
+          pushUndo(snapshotLayer());
           layer.commitStroke(stroke);
           await saveCurrentUrl();
         } else {
@@ -384,9 +469,11 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
   async function loadForCurrentUrl() {
     const saved = await storage.getPage(currentUrlKey);
     const strokes = saved?.webStrokes || [];
-    if (strokes.length > 0 || state.annotateEnabled) {
+    const shapes = saved?.webShapes || [];
+    if (strokes.length > 0 || shapes.length > 0 || state.annotateEnabled) {
       ensureMounted();
       layer.setStrokes(strokes);
+      layer.setShapes(shapes);
       syncPointerMode();
     } else if (layer) {
       layer.clearAll();
@@ -395,7 +482,6 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
     redoStack = [];
   }
 
-  // --- Region Capture Overlay (captureVisibleTab -> Side Panel Whiteboard) ---
   function beginCropOverlay() {
     const existing = document.querySelector(".sx-ext-crop-overlay");
     if (existing) existing.remove();
@@ -480,20 +566,24 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
   async function handleWebCommand(cmd) {
     ensureMounted();
     if (cmd === "undo" && undoStack.length > 0) {
-      redoStack.push(structuredClone(layer.strokes));
-      layer.setStrokes(undoStack.pop());
+      redoStack.push(snapshotLayer());
+      const prev = undoStack.pop();
+      layer.setStrokes(prev.strokes || []);
+      layer.setShapes(prev.shapes || []);
       await saveCurrentUrl();
-      return { ok: true, count: layer.strokes.length };
+      return { ok: true, count: layer.strokes.length + layer.shapes.length };
     }
     if (cmd === "redo" && redoStack.length > 0) {
-      undoStack.push(structuredClone(layer.strokes));
-      layer.setStrokes(redoStack.pop());
+      undoStack.push(snapshotLayer());
+      const next = redoStack.pop();
+      layer.setStrokes(next.strokes || []);
+      layer.setShapes(next.shapes || []);
       await saveCurrentUrl();
-      return { ok: true, count: layer.strokes.length };
+      return { ok: true, count: layer.strokes.length + layer.shapes.length };
     }
     if (cmd === "clearWeb") {
-      if (layer.strokes.length > 0) {
-        pushUndo(layer.strokes);
+      if (layer.strokes.length > 0 || layer.shapes.length > 0) {
+        pushUndo(snapshotLayer());
         layer.clearAll();
         await saveCurrentUrl();
       }

@@ -1,13 +1,16 @@
 {
-  "verifiedAt": "2026-12-19T13:40:52.208Z",
+  "verifiedAt": "2026-12-19T16:41:55.158Z",
   "consoleErrors": [],
   "pasteResult": {
-    "id": "img_1797687651320_s8i6",
-    "blobId": "blob_1797687651314_7rejo",
+    "id": "img_1797698514302_0wya",
+    "blobId": "blob_1797698514299_2mx5k",
+    "naturalWidth": 160,
+    "naturalHeight": 90,
     "x": 262,
     "y": 405,
     "width": 160,
-    "height": 90
+    "height": 90,
+    "locked": false
   },
   "beforeLock": {
     "mode": "split",

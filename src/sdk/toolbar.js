@@ -48,7 +48,8 @@ export function snapToolbarPosition(x, y, width, height, viewportW, viewportH, m
 
 /**
  * Shadow DOM isolated floating classroom toolbar.
- * Supports drag-and-edge-snap, collapse (Tab), PNG/JSON backup actions, and non-blocking toast feedback.
+ * Supports drag-and-edge-snap, collapse (Tab), PNG/JSON backup actions,
+ * full G01-G12 element tools, and non-blocking toast feedback.
  */
 export class ShadowToolbar {
   constructor(options) {
@@ -126,16 +127,25 @@ export class ShadowToolbar {
         <div class="toast" id="toast"></div>
         <div class="subbar" id="subbar">
           <span class="sub-label">几何:</span>
-          <button data-act="tool:line" title="手绘直线 (按住Shift锁45°)">直线</button>
-          <button data-act="tool:arrow" title="手绘箭头">箭头</button>
-          <button data-act="tool:rect" title="手绘矩形 (按住Shift正方形)">矩形</button>
-          <button data-act="tool:ellipse" title="手绘椭圆 (按住Shift正圆)">椭圆</button>
-          <button data-act="tool:text" title="点击白板添加文字">文字</button>
+          <button data-act="tool:line" title="手绘直线 (I，Shift锁45°)">直线</button>
+          <button data-act="tool:arrow" title="手绘箭头 (A，可吸附节点)">箭头</button>
+          <button data-act="tool:rect" title="手绘矩形 (R，Shift正方形)">矩形</button>
+          <button data-act="tool:diamond" title="手绘菱形 (D，流程图判断框)">菱形</button>
+          <button data-act="tool:ellipse" title="手绘椭圆 (O，Shift正圆)">椭圆</button>
+          <button data-act="tool:text" title="点击白板原位输入文字 (T)">文字</button>
+          <button data-act="toggleFillHatch" title="切换45°手绘排线填充 (F)">排线</button>
           <div class="sep"></div>
           <span class="sub-label">算法:</span>
-          <button data-act="insert:array" title="在白板中央插入带下标数组">+数组</button>
-          <button data-act="insert:matrix" title="在白板中央插入 4×5 DP矩阵">+矩阵</button>
-          <button data-act="insert:graph-node" title="在白板中央插入自动编号图论节点">+图节点</button>
+          <button data-act="tool:array" title="拖拽拉出横/纵向带下标数组 (S)">数组</button>
+          <button data-act="tool:matrix" title="拖拽拉出二维矩阵/DP表 (G)">矩阵</button>
+          <button data-act="tool:graph-node" title="点击放置自动编号图论节点 (N)">图节点</button>
+          <button data-act="tool:step-badge" title="点击放置自动编号步骤徽章">步骤</button>
+          <button data-act="insert:web-card" title="在白板中插入可交互网页卡片">网页卡</button>
+          <button data-act="resetCounters" title="重置节点与步骤编号为 1 (Shift+N)">重置号</button>
+          <div class="sep"></div>
+          <span class="sub-label">墨迹:</span>
+          <button data-act="toggleSmartShape" title="手绘停顿300ms自动规整为几何图形">智能图形</button>
+          <button data-act="toggleTempInk" title="临时讲解墨迹，1.8秒后自动淡出">临时笔</button>
           <div class="sep"></div>
           <span class="sub-label">画纸:</span>
           <button data-act="paper:dot">点阵</button>
@@ -145,9 +155,8 @@ export class ShadowToolbar {
           <button data-act="paper:chalkboard">黑板</button>
           <div class="sep"></div>
           <button data-act="toggleTimer" title="开关悬浮课堂倒计时">倒计时</button>
-          <div class="sep"></div>
-          <button data-act="lockImage" title="将当前选中的截图置底锁定，防止批注时误拖">置底锁图</button>
-          <button data-act="unlockImages" title="解除当前页所有已锁定的底图">解锁底图</button>
+          <button data-act="lockImage" title="锁定/解锁选中对象 (Ctrl+L)">锁定</button>
+          <button data-act="unlockImages" title="解除当前页所有锁定">全解锁</button>
         </div>
         <div class="bar" id="bar">
           <span class="drag-handle" id="drag-handle" title="拖拽移动工具栏并自动吸边">⠿</span>
@@ -161,8 +170,8 @@ export class ShadowToolbar {
           <button data-act="tool:highlighter" title="荧光笔 (H)">荧光</button>
           <button data-act="tool:eraser" title="整笔橡皮擦 (E)">橡皮</button>
           <button data-act="tool:laser" title="激光笔 (L)">激光</button>
-          <button data-act="tool:browse" title="浏览穿透 / 选中移动图元与图片 (V)">浏览</button>
-          <button data-act="toggleSubbar" title="展开几何图形、算法图元、画纸模板与倒计时">图元▾</button>
+          <button data-act="tool:browse" title="浏览穿透 / 框选移动图元与图片 (V)">选择</button>
+          <button data-act="toggleSubbar" title="展开几何图形、算法图元、智能图形、画纸与倒计时">图元▾</button>
           <div class="sep"></div>
           <div class="swatches" id="swatches"></div>
           <button data-act="width:2.5" title="细笔 ([)">细</button>
@@ -172,7 +181,7 @@ export class ShadowToolbar {
           <button data-act="undo" title="撤销 (Ctrl+Z)">撤销</button>
           <button data-act="redo" title="重做 (Ctrl+Y)">重做</button>
           <button data-act="clearWeb" class="warn" title="清空当前网页批注">清网页</button>
-          <button data-act="clearBoard" class="warn" title="清空当前白板页">清白板</button>
+          <button data-act="clearBoard" class="warn" title="清空当前白板未锁定对象">清白板</button>
           <div class="sep"></div>
           <button data-act="pagePrev" title="上一页白板 (PageUp)">◀</button>
           <span class="pill" id="page-ind">1/1</span>
@@ -304,8 +313,17 @@ export class ShadowToolbar {
     setActive("tool:line", state.tool === "line");
     setActive("tool:arrow", state.tool === "arrow");
     setActive("tool:rect", state.tool === "rect");
+    setActive("tool:diamond", state.tool === "diamond");
     setActive("tool:ellipse", state.tool === "ellipse");
     setActive("tool:text", state.tool === "text");
+    setActive("tool:array", state.tool === "array");
+    setActive("tool:matrix", state.tool === "matrix");
+    setActive("tool:graph-node", state.tool === "graph-node");
+    setActive("tool:step-badge", state.tool === "step-badge");
+    setActive("toggleFillHatch", state.fillHatch);
+    setActive("toggleSmartShape", state.smartShape);
+    setActive("toggleTempInk", state.tempInk);
+
     setActive("paper:dot", state.paperTemplate === "dot");
     setActive("paper:grid", state.paperTemplate === "grid");
     setActive("paper:ruled", state.paperTemplate === "ruled");
