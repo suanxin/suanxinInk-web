@@ -74,7 +74,7 @@ const whiteboard = new InfiniteWhiteboard({
   }
 });
 
-function pushSharedState() {
+function pushSharedState(onResult) {
   runtimeApi?.sendMessage?.({
     type: "SX_UPDATE_STATE",
     patch: {
@@ -86,6 +86,8 @@ function pushSharedState() {
       hlWidth: state.hlWidth,
       eraserRadius: state.eraserRadius
     }
+  }, (resp) => {
+    if (onResult) onResult(resp);
   });
 }
 
@@ -168,7 +170,15 @@ async function cropAndPasteCapturedImage(dataUrl, selection, viewport) {
 async function handleAction(act) {
   if (act === "toggleAnnotate") {
     state.annotateEnabled = !state.annotateEnabled;
-    pushSharedState();
+    pushSharedState((resp) => {
+      if (state.annotateEnabled) {
+        if (resp?.tabSync?.ok) showToast("左侧网页批注已开启");
+        else if (resp?.tabSync?.error === "restricted_page") showToast("系统页不支持批注，请切到普通网页", 3200);
+        else showToast("连接网页失败，请刷新左侧网页后重试", 3200);
+      } else {
+        showToast("网页批注已关闭");
+      }
+    });
     syncUi();
     return;
   }

@@ -61,8 +61,30 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
     inputEl = document.createElement("div");
     inputEl.className = "sx-ext-web-input";
     inputEl.style.cssText =
-      "position:absolute;inset:0;z-index:2147480005;touch-action:none;cursor:crosshair;pointer-events:none;";
+      "position:absolute;left:0;top:0;z-index:2147480005;touch-action:none;cursor:crosshair;pointer-events:none;";
     document.body.appendChild(inputEl);
+
+    const badgeEl = document.createElement("div");
+    badgeEl.className = "sx-ext-annotate-badge";
+    badgeEl.textContent = "算心网页批注中";
+    badgeEl.style.cssText =
+      "position:fixed;top:10px;right:12px;z-index:2147480012;padding:4px 10px;border-radius:999px;" +
+      "background:rgba(22,163,74,0.9);color:#fff;font-size:12px;font-family:sans-serif;" +
+      "pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,0.2);display:none;";
+    document.body.appendChild(badgeEl);
+    inputEl._badgeEl = badgeEl;
+
+    const syncOverlayBounds = () => {
+      const w = Math.max(document.documentElement.scrollWidth || 0, document.body.scrollWidth || 0, window.innerWidth);
+      const h = Math.max(document.documentElement.scrollHeight || 0, document.body.scrollHeight || 0, window.innerHeight);
+      inputEl.style.width = `${w}px`;
+      inputEl.style.height = `${h}px`;
+      layer.overlayEl.style.width = `${w}px`;
+      layer.overlayEl.style.height = `${h}px`;
+    };
+    inputEl._syncOverlayBounds = syncOverlayBounds;
+    syncOverlayBounds();
+    window.addEventListener("resize", syncOverlayBounds);
 
     laserCanvas = document.createElement("canvas");
     laserCanvas.className = "sx-ext-web-laser";
@@ -149,8 +171,12 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
 
   function syncPointerMode() {
     if (!inputEl) return;
+    inputEl._syncOverlayBounds?.();
     const interactive = state.annotateEnabled && state.tool !== "browse";
     inputEl.style.pointerEvents = interactive ? "auto" : "none";
+    if (inputEl._badgeEl) {
+      inputEl._badgeEl.style.display = interactive ? "block" : "none";
+    }
   }
 
   function bindInputEvents() {

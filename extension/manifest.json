@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Suanxin Ink Web (算心墨迹)",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "高性能低延迟教学网页批注与侧边栏无限白板（适配数位板与 OBS 直播授课）",
   "permissions": [
     "sidePanel",
@@ -35,7 +35,9 @@
       "resources": [
         "content-main.js",
         "crop-math.js",
-        "shared/*"
+        "shared/*",
+        "shared/src/*",
+        "shared/src/*/*"
       ],
       "matches": ["<all_urls>"]
     }
