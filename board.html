@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
+  <title>算心墨迹 · 独立纯白板</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #f7f4ec;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    #standalone-host {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="standalone-host"></div>
+  <script type="module">
+    import { mountSuanxinInk } from "./src/sdk/index.js";
+
+    // Standalone pure infinite whiteboard Web App (supports ?deck=<name> for independent lecture decks)
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has("deck")) {
+      window.history.replaceState({}, "", `${window.location.pathname}?deck=default`);
+    }
+
+    window.__SUANXIN_INK__ = mountSuanxinInk({
+      contentRoot: document.getElementById("standalone-host"),
+      initialMode: "whiteboard",
+      initialTool: "pen",
+      dbName: "suanxin_ink_standalone_board_v1"
+    });
+  </script>
+</body>
+</html>

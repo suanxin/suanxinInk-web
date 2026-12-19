@@ -35,10 +35,10 @@ export function mountSuanxinInk(options = {}) {
     : createSdkMemoryStorage());
 
   const state = {
-    mode: options.defaultMode || "split", // "web" | "split" | "whiteboard"
+    mode: options.initialMode || options.defaultMode || "split", // "web" | "split" | "whiteboard"
     splitRatio: options.defaultSplitRatio ?? 0.52,
     swapped: false,
-    tool: "pen", // "pen" | "highlighter" | "eraser" | "laser" | "browse"
+    tool: options.initialTool || "pen", // "pen" | "highlighter" | "eraser" | "laser" | "browse"
     penColor: "#dc2626",
     hlColor: "#fde047",
     penWidth: 4,
@@ -648,6 +648,16 @@ export function mountSuanxinInk(options = {}) {
     }
     if (act === "toggleTimer") {
       state.timerVisible = timer.toggle();
+      syncToolbar();
+      return;
+    }
+    if (act === "lockImage") {
+      whiteboard.lockSelectedImage();
+      syncToolbar();
+      return;
+    }
+    if (act === "unlockImages") {
+      whiteboard.unlockAllImages();
       syncToolbar();
       return;
     }

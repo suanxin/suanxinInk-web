@@ -145,6 +145,9 @@ export class ShadowToolbar {
           <button data-act="paper:chalkboard">黑板</button>
           <div class="sep"></div>
           <button data-act="toggleTimer" title="开关悬浮课堂倒计时">倒计时</button>
+          <div class="sep"></div>
+          <button data-act="lockImage" title="将当前选中的截图置底锁定，防止批注时误拖">置底锁图</button>
+          <button data-act="unlockImages" title="解除当前页所有已锁定的底图">解锁底图</button>
         </div>
         <div class="bar" id="bar">
           <span class="drag-handle" id="drag-handle" title="拖拽移动工具栏并自动吸边">⠿</span>

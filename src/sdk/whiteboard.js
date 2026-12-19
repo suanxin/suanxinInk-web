@@ -27,9 +27,10 @@ const PAPER_BG = "#f7f4ec";
 const OVERVIEW_MAX_DIM = 2048;
 const OVERVIEW_MAX_BYTES = Math.floor(32 * 1024 * 1024 * 0.3); // <= 30% of 32MB cap
 
-export function hitTestImage(images, wx, wy) {
+export function hitTestImage(images, wx, wy, includeLocked = false) {
   for (let i = images.length - 1; i >= 0; i--) {
     const img = images[i];
+    if (!includeLocked && img.locked) continue;
     if (wx >= img.x && wx <= img.x + img.width && wy >= img.y && wy <= img.y + img.height) {
       return img;
     }
@@ -282,6 +283,34 @@ export class InfiniteWhiteboard {
     return false;
   }
 
+
+  lockSelectedImage() {
+    if (!this.selectedImageId) return false;
+    const idx = this.images.findIndex((i) => i.id === this.selectedImageId);
+    if (idx < 0) return false;
+    const [img] = this.images.splice(idx, 1);
+    img.locked = true;
+    this.images.unshift(img); // send to bottom layer (置底锁定)
+    this.selectedImageId = null;
+    this.onCommitImages(structuredClone(this.images));
+    this.renderHistory();
+    return true;
+  }
+
+  unlockAllImages() {
+    let changed = false;
+    for (const img of this.images) {
+      if (img.locked) {
+        img.locked = false;
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.onCommitImages(structuredClone(this.images));
+      this.renderHistory();
+    }
+    return changed;
+  }
 
   deleteSelectedItem() {
     if (this.deleteSelectedImage()) return true;

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Suanxin Ink Web P1/P2 drawing performance lab",
+  "description": "Suanxin Ink Web — Framework-agnostic low-latency web teaching drawing SDK, standalone whiteboard, and Chrome extension",
   "license": "Apache-2.0",
   "scripts": {
     "start": "node scripts/serve.mjs",
@@ -13,9 +13,10 @@
     "p2:heavy": "node experiments/run-p2.mjs --mode heavy",
     "p2:load": "node experiments/load-study.mjs",
     "p2:analyze": "node experiments/analyze-p2.mjs",
-    "build:ext": "node scripts/build-extension.mjs"
+    "build:ext": "node scripts/build-extension.mjs",
+    "build:release": "node scripts/build-release.mjs"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=18"
   }
 }
