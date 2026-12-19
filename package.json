@@ -12,7 +12,8 @@
     "p2:full": "node experiments/run-p2.mjs --mode full",
     "p2:heavy": "node experiments/run-p2.mjs --mode heavy",
     "p2:load": "node experiments/load-study.mjs",
-    "p2:analyze": "node experiments/analyze-p2.mjs"
+    "p2:analyze": "node experiments/analyze-p2.mjs",
+    "build:ext": "node scripts/build-extension.mjs"
   },
   "engines": {
     "node": ">=24"

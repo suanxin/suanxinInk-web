@@ -1,0 +1,32 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: Apache-2.0
+
+import fs from "node:fs";
+import path from "node:path";
+
+const root = process.cwd();
+const destRoot = path.join(root, "extension", "shared");
+
+const SHARED_FILES = [
+  "src/config.js",
+  "src/core/geometry.js",
+  "src/p3/band-model.js",
+  "src/p3/band-layer.js",
+  "src/p3/url-router.js",
+  "src/sdk/input-guard.js",
+  "src/sdk/storage.js",
+  "src/sdk/whiteboard.js",
+  "src/sdk/backup.js",
+  "src/sdk/perf-hud.js",
+  "src/sdk/toolbar.js"
+];
+
+fs.rmSync(destRoot, { recursive: true, force: true });
+for (const rel of SHARED_FILES) {
+  const srcPath = path.join(root, rel);
+  const outPath = path.join(destRoot, rel);
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  fs.copyFileSync(srcPath, outPath);
+}
+
+console.log(`Synced ${SHARED_FILES.length} shared core modules into extension/shared/`);

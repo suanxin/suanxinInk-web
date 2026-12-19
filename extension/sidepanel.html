@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
+  <title>算心墨迹 · 侧边栏无限白板</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #0f172a; color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    .app {
+      display: flex; flex-direction: column; width: 100%; height: 100vh;
+    }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+      padding: 6px 8px; background: #0f172a;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+      user-select: none;
+    }
+    .url-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 4px 10px; background: #1e293b; color: #94a3b8;
+      font-size: 11px; border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    .url-text {
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;
+    }
+    .toast {
+      color: #38bdf8; font-weight: 600; white-space: nowrap;
+    }
+    .sep { width: 1px; height: 18px; background: rgba(148, 163, 184, 0.3); }
+    button {
+      border: 1px solid transparent; background: rgba(255,255,255,0.06); color: #e2e8f0;
+      padding: 4px 7px; border-radius: 6px; font-size: 12px; cursor: pointer;
+      white-space: nowrap;
+    }
+    button:hover { background: rgba(255,255,255,0.14); }
+    button.active { background: #2563eb; color: #fff; border-color: #60a5fa; font-weight: 600; }
+    button.on-green { background: #16a34a; color: #fff; border-color: #4ade80; font-weight: 600; }
+    button.warn { color: #fca5a5; }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+    .swatches { display: inline-flex; align-items: center; gap: 4px; }
+    .swatch {
+      width: 16px; height: 16px; border-radius: 999px; padding: 0;
+      border: 2px solid rgba(255,255,255,0.35);
+    }
+    .swatch.active { border-color: #fff; transform: scale(1.15); }
+    .pill {
+      font-size: 11px; color: #cbd5e1; padding: 2px 6px;
+      background: rgba(255,255,255,0.08); border-radius: 5px;
+    }
+    .board-wrap {
+      flex: 1; position: relative; min-height: 0; background: #f7f4ec; overflow: hidden;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar" id="topbar">
+      <button data-act="toggleAnnotate" title="开关左侧网页批注层">网页批注: 关</button>
+      <button data-act="regionCapture" title="在左侧网页拖拽框选截屏并自动贴入白板">框选截屏</button>
+      <button data-act="lockBoard" title="切换网页或标签页时锁定当前白板">锁板</button>
+      <div class="sep"></div>
+      <button data-act="tool:pen" title="画笔 (P)">画笔</button>
+      <button data-act="tool:highlighter" title="荧光笔 (H)">荧光</button>
+      <button data-act="tool:eraser" title="整笔橡皮擦 (E)">橡皮</button>
+      <button data-act="tool:laser" title="激光笔 (L)">激光</button>
+      <button data-act="tool:browse" title="浏览/选图 (V)">选图</button>
+      <div class="sep"></div>
+      <div class="swatches" id="swatches"></div>
+      <button data-act="width:2.5">细</button>
+      <button data-act="width:4">中</button>
+      <button data-act="width:6.5">粗</button>
+      <div class="sep"></div>
+      <button data-act="undoBoard" title="撤销白板 (Ctrl+Z)">撤白板</button>
+      <button data-act="redoBoard" title="重做白板 (Ctrl+Y)">重做</button>
+      <button data-act="undoWeb" title="撤销左侧网页批注">撤网页</button>
+      <button data-act="clearWeb" class="warn">清网页</button>
+      <button data-act="clearBoard" class="warn">清白板</button>
+      <div class="sep"></div>
+      <button data-act="pagePrev">◀</button>
+      <span class="pill" id="page-ind">1/1</span>
+      <button data-act="pageNext">▶</button>
+      <button data-act="pageAdd">+</button>
+      <span class="pill" id="zoom-ind">100%</span>
+      <button data-act="zoomReset">1:1</button>
+      <div class="sep"></div>
+      <button data-act="exportPng">存PNG</button>
+      <button data-act="exportBackup">备份</button>
+      <button data-act="importBackup">恢复</button>
+    </div>
+    <div class="url-bar">
+      <span class="url-text" id="url-label">绑定页面: 初始化中...</span>
+      <span class="toast" id="toast"></span>
+    </div>
+    <div class="board-wrap" id="board-wrap"></div>
+  </div>
+  <input type="file" id="import-file" accept=".json,application/json" style="display:none;" />
+  <script type="module" src="./sidepanel.js"></script>
+</body>
+</html>
