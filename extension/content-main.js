@@ -4,11 +4,14 @@ import { SegmentedAnnotationLayer } from "./shared/src/p3/band-layer.js";
 import { createSpaUrlWatcher, normalizeUrlKey } from "./shared/src/p3/url-router.js";
 import { PointerStrokeGuard } from "./shared/src/sdk/input-guard.js";
 import { createSdkIndexedDbStorage, createSdkMemoryStorage } from "./shared/src/sdk/storage.js";
+import { findPrimaryScrollContainer } from "./scroll-target.js";
 
 /**
  * Content Script webpage annotation engine for arbitrary third-party websites
- * (Luogu, Codeforces, AtCoder, docs, etc.).
- * Reuses the exact same SegmentedAnnotationLayer + smooth Bezier strokes + GAOMON M6 PointerStrokeGuard.
+ * (Luogu, Codeforces, AtCoder, SPA docs, etc.).
+ * Automatically mounts inside the page's real scrolling container so:
+ *  1) Mouse wheel scrolling works natively even while annotation mode is active;
+ *  2) Annotations scroll 1:1 with page content via browser-native compositing (0 JS redraws).
  */
 export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runtime) {
   const storage = typeof indexedDB !== "undefined"
@@ -26,8 +29,10 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
   };
 
   let currentUrlKey = normalizeUrlKey(window.location.href);
+  let target = null; // { kind: "document"|"element", scrollEl, mountEl }
   let layer = null;
   let inputEl = null;
+  let badgeEl = null;
   let laserCanvas = null;
   let laserCtx = null;
   let laserPoints = [];
@@ -43,15 +48,59 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
   let redoStack = [];
   const maxUndo = 50;
 
-  function ensureMounted() {
-    if (layer) return;
-    if (getComputedStyle(document.body).position === "static") {
-      document.body.style.position = "relative";
+  function syncOverlayBounds() {
+    if (!layer || !inputEl || !target) return;
+    // Temporarily collapse overlay/input height so we measure true content scrollHeight without feedback growth
+    inputEl.style.width = "0px";
+    inputEl.style.height = "0px";
+    layer.overlayEl.style.width = "0px";
+    layer.overlayEl.style.height = "0px";
+
+    let w, h;
+    if (target.kind === "element") {
+      w = Math.max(target.scrollEl.scrollWidth || 0, target.scrollEl.clientWidth || 0);
+      h = Math.max(target.scrollEl.scrollHeight || 0, target.scrollEl.clientHeight || 0);
+    } else {
+      w = Math.max(document.documentElement.scrollWidth || 0, document.body.scrollWidth || 0, window.innerWidth);
+      h = Math.max(document.documentElement.scrollHeight || 0, document.body.scrollHeight || 0, window.innerHeight);
+    }
+    inputEl.style.width = `${w}px`;
+    inputEl.style.height = `${h}px`;
+    layer.overlayEl.style.width = `${w}px`;
+    layer.overlayEl.style.height = `${h}px`;
+  }
+
+  function unmountLayer() {
+    if (layer) {
+      layer.destroy();
+      layer = null;
+    }
+    if (inputEl) {
+      inputEl.remove();
+      inputEl = null;
+    }
+  }
+
+  function ensureMounted(preferredTarget = null) {
+    const resolved = preferredTarget || findPrimaryScrollContainer(document, window);
+    // If already mounted on the same container, just refresh bounds
+    if (layer && target && target.mountEl === resolved.mountEl) {
+      syncOverlayBounds();
+      return;
+    }
+
+    const existingStrokes = layer ? structuredClone(layer.strokes) : [];
+    unmountLayer();
+
+    target = resolved;
+    const mountEl = target.mountEl;
+    if (getComputedStyle(mountEl).position === "static") {
+      mountEl.style.position = "relative";
     }
 
     layer = new SegmentedAnnotationLayer({
-      contentEl: document.body,
-      scrollEl: document.scrollingElement || document.documentElement,
+      contentEl: mountEl,
+      scrollEl: target.scrollEl,
       bandHeight: 1024,
       showBandGuides: false,
       blendMode: "multiply"
@@ -62,49 +111,60 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
     inputEl.className = "sx-ext-web-input";
     inputEl.style.cssText =
       "position:absolute;left:0;top:0;z-index:2147480005;touch-action:none;cursor:crosshair;pointer-events:none;";
-    document.body.appendChild(inputEl);
+    mountEl.appendChild(inputEl);
 
-    const badgeEl = document.createElement("div");
-    badgeEl.className = "sx-ext-annotate-badge";
-    badgeEl.textContent = "算心网页批注中";
-    badgeEl.style.cssText =
-      "position:fixed;top:10px;right:12px;z-index:2147480012;padding:4px 10px;border-radius:999px;" +
-      "background:rgba(22,163,74,0.9);color:#fff;font-size:12px;font-family:sans-serif;" +
-      "pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,0.2);display:none;";
-    document.body.appendChild(badgeEl);
-    inputEl._badgeEl = badgeEl;
+    if (!badgeEl) {
+      badgeEl = document.createElement("div");
+      badgeEl.className = "sx-ext-annotate-badge";
+      badgeEl.textContent = "算心网页批注中";
+      badgeEl.style.cssText =
+        "position:fixed;top:10px;right:12px;z-index:2147480012;padding:4px 10px;border-radius:999px;" +
+        "background:rgba(22,163,74,0.9);color:#fff;font-size:12px;font-family:sans-serif;" +
+        "pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,0.2);display:none;";
+      document.body.appendChild(badgeEl);
+    }
 
-    const syncOverlayBounds = () => {
-      const w = Math.max(document.documentElement.scrollWidth || 0, document.body.scrollWidth || 0, window.innerWidth);
-      const h = Math.max(document.documentElement.scrollHeight || 0, document.body.scrollHeight || 0, window.innerHeight);
-      inputEl.style.width = `${w}px`;
-      inputEl.style.height = `${h}px`;
-      layer.overlayEl.style.width = `${w}px`;
-      layer.overlayEl.style.height = `${h}px`;
-    };
-    inputEl._syncOverlayBounds = syncOverlayBounds;
+    if (!laserCanvas) {
+      laserCanvas = document.createElement("canvas");
+      laserCanvas.className = "sx-ext-web-laser";
+      laserCanvas.style.cssText =
+        "position:fixed;inset:0;pointer-events:none;z-index:2147480010;";
+      document.body.appendChild(laserCanvas);
+      laserCtx = laserCanvas.getContext("2d");
+
+      const resizeLaser = () => {
+        const dpr = Math.max(1, window.devicePixelRatio || 1);
+        laserCanvas.width = Math.round(window.innerWidth * dpr);
+        laserCanvas.height = Math.round(window.innerHeight * dpr);
+        laserCanvas.style.width = `${window.innerWidth}px`;
+        laserCanvas.style.height = `${window.innerHeight}px`;
+        syncOverlayBounds();
+      };
+      resizeLaser();
+      window.addEventListener("resize", resizeLaser);
+    }
+
     syncOverlayBounds();
-    window.addEventListener("resize", syncOverlayBounds);
-
-    laserCanvas = document.createElement("canvas");
-    laserCanvas.className = "sx-ext-web-laser";
-    laserCanvas.style.cssText =
-      "position:fixed;inset:0;pointer-events:none;z-index:2147480010;";
-    document.body.appendChild(laserCanvas);
-    laserCtx = laserCanvas.getContext("2d");
-
-    const resizeLaser = () => {
-      const dpr = Math.max(1, window.devicePixelRatio || 1);
-      laserCanvas.width = Math.round(window.innerWidth * dpr);
-      laserCanvas.height = Math.round(window.innerHeight * dpr);
-      laserCanvas.style.width = `${window.innerWidth}px`;
-      laserCanvas.style.height = `${window.innerHeight}px`;
-    };
-    resizeLaser();
-    window.addEventListener("resize", resizeLaser);
-
     bindInputEvents();
+    if (existingStrokes.length > 0) {
+      layer.setStrokes(existingStrokes);
+    }
   }
+
+  // Dynamically detect if the user actually scrolls an inner container when strokes are empty
+  const onAnyScroll = (e) => {
+    const el = e.target;
+    if (!layer || layer.strokes.length > 0 || !el || el === document || el === window) return;
+    if (!(el instanceof HTMLElement)) return;
+    if (el === target?.scrollEl) return;
+    if (el.scrollHeight <= el.clientHeight + 24) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.width >= window.innerWidth * 0.35 && rect.height >= window.innerHeight * 0.35) {
+      ensureMounted({ kind: "element", scrollEl: el, mountEl: el });
+      syncPointerMode();
+    }
+  };
+  document.addEventListener("scroll", onAnyScroll, true);
 
   function renderLaser() {
     if (!laserCtx) return;
@@ -145,8 +205,12 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
     }
   }
 
+  /**
+   * Measuring relative to layer.overlayEl.getBoundingClientRect() is mathematically exact
+   * for BOTH document-scrolling pages AND inner-container SPA scrolling pages!
+   */
   function toPagePoint(e, pressure) {
-    const rect = document.body.getBoundingClientRect();
+    const rect = layer.overlayEl.getBoundingClientRect();
     return {
       x: e.clientX - rect.left,
       y: e.clientY - rect.top,
@@ -171,11 +235,11 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
 
   function syncPointerMode() {
     if (!inputEl) return;
-    inputEl._syncOverlayBounds?.();
+    syncOverlayBounds();
     const interactive = state.annotateEnabled && state.tool !== "browse";
     inputEl.style.pointerEvents = interactive ? "auto" : "none";
-    if (inputEl._badgeEl) {
-      inputEl._badgeEl.style.display = interactive ? "block" : "none";
+    if (badgeEl) {
+      badgeEl.style.display = interactive ? "block" : "none";
     }
   }
 
@@ -183,7 +247,7 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
     inputEl.addEventListener("pointerdown", (e) => {
       if (!state.annotateEnabled || state.tool === "browse") return;
 
-      // GAOMON M6 right-click side button drags to scroll the webpage
+      // GAOMON M6 right-click side button drags to scroll the real scroll container
       if (e.button === 2 || e.button === 1) {
         e.preventDefault();
         try { inputEl.setPointerCapture(e.pointerId); } catch {}
@@ -191,8 +255,8 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
           pointerId: e.pointerId,
           startX: e.clientX,
           startY: e.clientY,
-          origX: window.scrollX,
-          origY: window.scrollY
+          origX: target.kind === "element" ? target.scrollEl.scrollLeft : window.scrollX,
+          origY: target.kind === "element" ? target.scrollEl.scrollTop : window.scrollY
         };
         inputEl.style.cursor = "grabbing";
         return;
@@ -235,10 +299,14 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
 
     inputEl.addEventListener("pointermove", (e) => {
       if (panState && e.pointerId === panState.pointerId) {
-        window.scrollTo(
-          panState.origX - (e.clientX - panState.startX),
-          panState.origY - (e.clientY - panState.startY)
-        );
+        const nextX = panState.origX - (e.clientX - panState.startX);
+        const nextY = panState.origY - (e.clientY - panState.startY);
+        if (target.kind === "element") {
+          target.scrollEl.scrollLeft = nextX;
+          target.scrollEl.scrollTop = nextY;
+        } else {
+          window.scrollTo(nextX, nextY);
+        }
         return;
       }
 
@@ -388,7 +456,6 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
       cleanup();
       if (Math.abs(sel.x2 - sel.x1) < 12 || Math.abs(sel.y2 - sel.y1) < 12) return;
 
-      // Wait 2 frames so the mask disappears completely before captureVisibleTab snaps the screen
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           runtimeApi?.sendMessage?.({
@@ -435,13 +502,12 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
     return { ok: false };
   }
 
-  // Listen to background messages
   runtimeApi?.onMessage?.addListener((msg, _sender, sendResponse) => {
     (async () => {
       if (!msg || typeof msg.type !== "string") return sendResponse({ ok: false });
       if (msg.type === "SX_SYNC_STATE") {
         await applyState(msg.state);
-        return sendResponse({ ok: true });
+        return sendResponse({ ok: true, mountKind: target?.kind || "none" });
       }
       if (msg.type === "SX_WEB_COMMAND") {
         const res = await handleWebCommand(msg.command);
@@ -456,7 +522,6 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
     return true;
   });
 
-  // SPA URL watcher
   const watcher = createSpaUrlWatcher(async ({ url, keyChanged }) => {
     if (!keyChanged) return;
     currentUrlKey = normalizeUrlKey(url);
@@ -464,7 +529,6 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
     runtimeApi?.sendMessage?.({ type: "SX_CONTENT_URL_CHANGED", url });
   });
 
-  // Hydrate initial state from background + load any saved strokes for this URL
   if (runtimeApi?.sendMessage) {
     runtimeApi.sendMessage({ type: "SX_GET_STATE" }, (resp) => {
       if (resp?.ok && resp.state) applyState(resp.state);
@@ -479,16 +543,17 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
     handleWebCommand,
     beginCropOverlay,
     getLayer: () => layer,
+    getTarget: () => target,
     destroy() {
+      document.removeEventListener("scroll", onAnyScroll, true);
       watcher.dispose();
-      layer?.destroy();
-      inputEl?.remove();
+      unmountLayer();
+      badgeEl?.remove();
       laserCanvas?.remove();
     }
   };
 }
 
-// Auto-initialize when loaded as a real Chrome Content Script
 if (typeof chrome !== "undefined" && chrome.runtime?.id) {
   window.__SUANXIN_INK_EXT__ = initExtensionContentScript(chrome.runtime);
 }
