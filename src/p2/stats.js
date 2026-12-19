@@ -2,7 +2,15 @@
 
 import { summarize } from "../core/metrics.js";
 
-/** Records every rAF interval during a scenario; no gap is discarded. */
+/**
+ * Records every rAF interval during a scenario; no gap is discarded.
+ *
+ * Causal pairing fix (P2.1):
+ *   A frame callback firing at `now` measures the interval `dt = now - lastFrameTime`
+ *   caused by the work submitted in the PREVIOUS frame (`prevDrawMs`, `prevInputWorkMs`,
+ *   `prevGeometryMs`), NOT the work executed during this callback (`drawMs`).
+ *   Both are recorded on each frame entry so causality is unambiguous.
+ */
 export class FrameRecorder {
   constructor(options = {}) {
     this.refreshMs = options.refreshMs || 1000 / 60;
@@ -14,12 +22,15 @@ export class FrameRecorder {
     this.inputWorkSamples = [];
     this.geometrySamples = [];
     this.telemetrySamples = [];
+    this.vectorStrokeSamples = [];
+    this.reuseRatioSamples = [];
     this.visibilityState = "visible";
     this.hiddenSinceLastFrame = false;
     this.startedAt = 0;
     this.endedAt = 0;
     this.firstFrameTime = null;
     this.lastFrameTime = null;
+    this.pendingWork = null;
   }
 
   begin(now, visibilityState = "visible") {
@@ -27,11 +38,14 @@ export class FrameRecorder {
     this.endedAt = now;
     this.firstFrameTime = null;
     this.lastFrameTime = null;
+    this.pendingWork = null;
     this.frames.length = 0;
     this.drawSamples.length = 0;
     this.inputWorkSamples.length = 0;
     this.geometrySamples.length = 0;
     this.telemetrySamples.length = 0;
+    this.vectorStrokeSamples.length = 0;
+    this.reuseRatioSamples.length = 0;
     this.visibilityState = visibilityState;
     this.hiddenSinceLastFrame = visibilityState === "hidden";
   }
@@ -46,15 +60,31 @@ export class FrameRecorder {
     const inputWorkMs = Number.isFinite(sample.inputWorkMs) ? sample.inputWorkMs : 0;
     const geometryMs = Number.isFinite(sample.geometryMs) ? sample.geometryMs : 0;
     const telemetryMs = Number.isFinite(sample.telemetryMs) ? sample.telemetryMs : 0;
-    this.drawSamples.push(drawMs);
-    if (sample.hasInput) this.inputWorkSamples.push(inputWorkMs);
-    if (sample.hasGeometry) this.geometrySamples.push(geometryMs);
-    if (telemetryMs > 0) this.telemetrySamples.push(telemetryMs);
+    const vectorStrokes = Number.isFinite(sample.vectorStrokes) ? sample.vectorStrokes : null;
+    const reuseRatio = Number.isFinite(sample.reuseRatio) ? sample.reuseRatio : null;
+
+    if (!sample.isFlush) {
+      this.drawSamples.push(drawMs);
+      if (sample.hasInput) this.inputWorkSamples.push(inputWorkMs);
+      if (sample.hasGeometry) this.geometrySamples.push(geometryMs);
+      if (telemetryMs > 0) this.telemetrySamples.push(telemetryMs);
+      if (vectorStrokes !== null) this.vectorStrokeSamples.push(vectorStrokes);
+      if (reuseRatio !== null) this.reuseRatioSamples.push(reuseRatio);
+    }
+
     if (this.lastFrameTime === null) {
       this.lastFrameTime = now;
       this.firstFrameTime = now;
+      this.pendingWork = {
+        drawMs,
+        inputWorkMs: sample.hasInput ? inputWorkMs : null,
+        geometryMs: sample.hasGeometry ? geometryMs : null,
+        vectorStrokes,
+        reuseRatio
+      };
       return null;
     }
+
     const dt = Math.max(0, now - this.lastFrameTime);
     const intervalStart = this.lastFrameTime;
     this.lastFrameTime = now;
@@ -62,16 +92,34 @@ export class FrameRecorder {
     if (this.hiddenSinceLastFrame || this.visibilityState === "hidden") category = "background";
     else if (dt >= this.stallThresholdMs) category = "visible-stall";
     else if (dt > this.longThresholdMs) category = "long";
+
+    const causedBy = this.pendingWork || { drawMs: 0, inputWorkMs: null, geometryMs: null, vectorStrokes: null, reuseRatio: null };
     const frame = {
       t: intervalStart,
       dt,
       category,
-      drawMs,
-      inputWorkMs: sample.hasInput ? inputWorkMs : null,
-      geometryMs: sample.hasGeometry ? geometryMs : null
+      // Work submitted at `intervalStart` that produced this `dt`:
+      prevDrawMs: causedBy.drawMs,
+      prevInputWorkMs: causedBy.inputWorkMs,
+      prevGeometryMs: causedBy.geometryMs,
+      prevVectorStrokes: causedBy.vectorStrokes,
+      prevReuseRatio: causedBy.reuseRatio,
+      // Work submitted in THIS callback (for compatibility & trace alignment):
+      drawMs: sample.isFlush ? 0 : drawMs,
+      inputWorkMs: !sample.isFlush && sample.hasInput ? inputWorkMs : null,
+      geometryMs: !sample.isFlush && sample.hasGeometry ? geometryMs : null,
+      isFlush: Boolean(sample.isFlush)
     };
     this.frames.push(frame);
     this.hiddenSinceLastFrame = false;
+
+    this.pendingWork = sample.isFlush ? null : {
+      drawMs,
+      inputWorkMs: sample.hasInput ? inputWorkMs : null,
+      geometryMs: sample.hasGeometry ? geometryMs : null,
+      vectorStrokes,
+      reuseRatio
+    };
     return frame;
   }
 
@@ -120,6 +168,8 @@ export class FrameRecorder {
       inputWorkSummary: summarize(this.inputWorkSamples),
       geometrySummary: summarize(this.geometrySamples),
       telemetrySummary: summarize(this.telemetrySamples),
+      vectorStrokeSummary: summarize(this.vectorStrokeSamples),
+      reuseRatioSummary: summarize(this.reuseRatioSamples),
       longFrames,
       longFrameRatio: intervals.length ? longFrames / intervals.length : 0,
       longRuns,

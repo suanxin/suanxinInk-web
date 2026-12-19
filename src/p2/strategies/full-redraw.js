@@ -14,12 +14,24 @@ export class FullRedrawStrategy {
     this.height = height;
     this.dpr = dpr;
     this.frameCount = 0;
+    this.lastVectorStrokesDrawn = 0;
+    this.totalVectorStrokesDrawn = 0;
+    this.lastCacheReuseRatio = 0;
   }
 
-  render(viewport, active, dynamicStrokes, gestureActive) {
+  resize(width, height, dpr) {
+    this.width = width;
+    this.height = height;
+    this.dpr = dpr;
+  }
+
+  render(viewport, active, dynamicStrokes, _gestureActive) {
     this.frameCount += 1;
     fillPaper(this.ctx, this.canvas);
     const visibleCount = drawFullViewport(this.ctx, this.scene, dynamicStrokes, viewport, this.width, this.height, this.dpr);
+    this.lastVectorStrokesDrawn = visibleCount;
+    this.totalVectorStrokesDrawn += visibleCount;
+    this.lastCacheReuseRatio = 0;
     drawActiveOnTop(this.ctx, active, viewport, this.width, this.height, this.dpr);
     return visibleCount;
   }
@@ -27,7 +39,7 @@ export class FullRedrawStrategy {
   addDynamicStroke() {}
 
   finishInteraction() {
-    return { ms: 0, rebuilt: false };
+    return { ms: 0, rebuilt: false, strokesDrawn: 0 };
   }
 
   getStats() {
@@ -35,7 +47,10 @@ export class FullRedrawStrategy {
       strategy: "A",
       frameCount: this.frameCount,
       cacheBytesEstimate: 0,
-      fullRedrawFrames: this.frameCount
+      fullRedrawFrames: this.frameCount,
+      lastVectorStrokesDrawn: this.lastVectorStrokesDrawn,
+      totalVectorStrokesDrawn: this.totalVectorStrokesDrawn,
+      lastCacheReuseRatio: 0
     };
   }
 

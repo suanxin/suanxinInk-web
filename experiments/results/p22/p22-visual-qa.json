@@ -1,0 +1,846 @@
+{
+  "paperRGB": [
+    247,
+    244,
+    236
+  ],
+  "trajectories": {
+    "pan-zoom": {
+      "worstDFrameIdx": 0,
+      "strategies": {
+        "B": {
+          "gestureMaxMissingExactPct": 0,
+          "gestureAvgMissingExactPct": 0,
+          "gestureMaxBlankBlocks": 0,
+          "gestureAvgMeanDiff": 3.93,
+          "settleFramesCount": 1,
+          "settleMaxMissingExactPct": 0,
+          "settleMaxBlankBlocks": 0,
+          "finalChangedOver8Pct": 0,
+          "finalMissingExactPct": 0,
+          "keyFrames": [
+            {
+              "i": 0,
+              "zoom": 1,
+              "darkInRef": 610190,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 0.18,
+              "meanAbsDiff": 0.076
+            },
+            {
+              "i": 4,
+              "zoom": 1.23,
+              "darkInRef": 630668,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 16.88,
+              "meanAbsDiff": 4.906
+            },
+            {
+              "i": 8,
+              "zoom": 1.46,
+              "darkInRef": 635868,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 1.73,
+              "meanAbsDiff": 0.539
+            },
+            {
+              "i": 10,
+              "zoom": 1.57,
+              "darkInRef": 641426,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 0,
+              "meanAbsDiff": 0
+            },
+            {
+              "i": 22,
+              "zoom": 1.63,
+              "darkInRef": 601767,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 37.88,
+              "meanAbsDiff": 11.877
+            },
+            {
+              "i": 30,
+              "zoom": 1.19,
+              "darkInRef": 628078,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 1.72,
+              "meanAbsDiff": 0.485
+            },
+            {
+              "i": 35,
+              "zoom": 0.92,
+              "darkInRef": 624506,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 4.62,
+              "meanAbsDiff": 1.207
+            },
+            {
+              "i": 40,
+              "zoom": 0.72,
+              "darkInRef": 602672,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 8.01,
+              "meanAbsDiff": 1.979
+            }
+          ],
+          "settleFrames": [
+            {
+              "r": 1,
+              "pending": false,
+              "darkInRef": 602672,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 0,
+              "meanAbsDiff": 0
+            }
+          ]
+        },
+        "C": {
+          "gestureMaxMissingExactPct": 0,
+          "gestureAvgMissingExactPct": 0,
+          "gestureMaxBlankBlocks": 0,
+          "gestureAvgMeanDiff": 6.72,
+          "settleFramesCount": 1,
+          "settleMaxMissingExactPct": 0,
+          "settleMaxBlankBlocks": 0,
+          "finalChangedOver8Pct": 0.36,
+          "finalMissingExactPct": 0,
+          "keyFrames": [
+            {
+              "i": 0,
+              "zoom": 1,
+              "darkInRef": 610190,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 0.35,
+              "meanAbsDiff": 0.39
+            },
+            {
+              "i": 4,
+              "zoom": 1.23,
+              "darkInRef": 630668,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 29.37,
+              "meanAbsDiff": 8.228
+            },
+            {
+              "i": 8,
+              "zoom": 1.46,
+              "darkInRef": 635868,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 14.32,
+              "meanAbsDiff": 4.213
+            },
+            {
+              "i": 10,
+              "zoom": 1.57,
+              "darkInRef": 641426,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 11.27,
+              "meanAbsDiff": 3.41
+            },
+            {
+              "i": 22,
+              "zoom": 1.63,
+              "darkInRef": 601767,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 43.19,
+              "meanAbsDiff": 13.256
+            },
+            {
+              "i": 30,
+              "zoom": 1.19,
+              "darkInRef": 628078,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 10.9,
+              "meanAbsDiff": 3.074
+            },
+            {
+              "i": 35,
+              "zoom": 0.92,
+              "darkInRef": 624506,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 12.86,
+              "meanAbsDiff": 3.329
+            },
+            {
+              "i": 40,
+              "zoom": 0.72,
+              "darkInRef": 602672,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 18.02,
+              "meanAbsDiff": 4.328
+            }
+          ],
+          "settleFrames": [
+            {
+              "r": 1,
+              "pending": false,
+              "darkInRef": 602672,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 0.36,
+              "meanAbsDiff": 0.494
+            }
+          ]
+        },
+        "D": {
+          "gestureMaxMissingExactPct": 0,
+          "gestureAvgMissingExactPct": 0,
+          "gestureMaxBlankBlocks": 0,
+          "gestureAvgMeanDiff": 21.25,
+          "settleFramesCount": 12,
+          "settleMaxMissingExactPct": 0,
+          "settleMaxBlankBlocks": 0,
+          "finalChangedOver8Pct": 0.36,
+          "finalMissingExactPct": 0,
+          "keyFrames": [
+            {
+              "i": 0,
+              "zoom": 1,
+              "darkInRef": 610190,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 0.36,
+              "meanAbsDiff": 0.38
+            },
+            {
+              "i": 4,
+              "zoom": 1.23,
+              "darkInRef": 630668,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 54.62,
+              "meanAbsDiff": 20.842
+            },
+            {
+              "i": 8,
+              "zoom": 1.46,
+              "darkInRef": 635868,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 71.63,
+              "meanAbsDiff": 32.07
+            },
+            {
+              "i": 10,
+              "zoom": 1.57,
+              "darkInRef": 641426,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 74.1,
+              "meanAbsDiff": 34
+            },
+            {
+              "i": 22,
+              "zoom": 1.63,
+              "darkInRef": 601767,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 42.61,
+              "meanAbsDiff": 13.135
+            },
+            {
+              "i": 30,
+              "zoom": 1.19,
+              "darkInRef": 628078,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 67.64,
+              "meanAbsDiff": 25.673
+            },
+            {
+              "i": 35,
+              "zoom": 0.92,
+              "darkInRef": 624506,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 61.05,
+              "meanAbsDiff": 20.882
+            },
+            {
+              "i": 40,
+              "zoom": 0.72,
+              "darkInRef": 602672,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 46.87,
+              "meanAbsDiff": 13.852
+            }
+          ],
+          "settleFrames": [
+            {
+              "r": 1,
+              "pending": true,
+              "darkInRef": 602672,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 37.5,
+              "meanAbsDiff": 11.261
+            },
+            {
+              "r": 2,
+              "pending": true,
+              "darkInRef": 602672,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 28.03,
+              "meanAbsDiff": 8.64
+            },
+            {
+              "r": 3,
+              "pending": true,
+              "darkInRef": 602672,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 22.55,
+              "meanAbsDiff": 6.915
+            },
+            {
+              "r": 4,
+              "pending": true,
+              "darkInRef": 602672,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 17.11,
+              "meanAbsDiff": 5.153
+            },
+            {
+              "r": 5,
+              "pending": true,
+              "darkInRef": 602672,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 15.86,
+              "meanAbsDiff": 4.873
+            },
+            {
+              "r": 6,
+              "pending": true,
+              "darkInRef": 602672,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 14.69,
+              "meanAbsDiff": 4.604
+            },
+            {
+              "r": 12,
+              "pending": false,
+              "darkInRef": 602672,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 0.36,
+              "meanAbsDiff": 0.444
+            }
+          ]
+        }
+      }
+    },
+    "rapid-reversal": {
+      "worstDFrameIdx": 0,
+      "strategies": {
+        "B": {
+          "gestureMaxMissingExactPct": 0,
+          "gestureAvgMissingExactPct": 0,
+          "gestureMaxBlankBlocks": 0,
+          "gestureAvgMeanDiff": 4.28,
+          "settleFramesCount": 1,
+          "settleMaxMissingExactPct": 0,
+          "settleMaxBlankBlocks": 0,
+          "finalChangedOver8Pct": 0,
+          "finalMissingExactPct": 0,
+          "keyFrames": [
+            {
+              "i": 0,
+              "zoom": 1,
+              "darkInRef": 607776,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 0,
+              "meanAbsDiff": 0
+            },
+            {
+              "i": 4,
+              "zoom": 1.48,
+              "darkInRef": 615614,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 0,
+              "meanAbsDiff": 0
+            },
+            {
+              "i": 8,
+              "zoom": 0.63,
+              "darkInRef": 595733,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 11.08,
+              "meanAbsDiff": 2.73
+            },
+            {
+              "i": 10,
+              "zoom": 0.71,
+              "darkInRef": 589616,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 7.31,
+              "meanAbsDiff": 1.851
+            },
+            {
+              "i": 22,
+              "zoom": 0.8,
+              "darkInRef": 607877,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 9.6,
+              "meanAbsDiff": 2.429
+            },
+            {
+              "i": 30,
+              "zoom": 0.71,
+              "darkInRef": 596086,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 7.28,
+              "meanAbsDiff": 1.854
+            },
+            {
+              "i": 35,
+              "zoom": 1.2,
+              "darkInRef": 617416,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 13.15,
+              "meanAbsDiff": 3.75
+            },
+            {
+              "i": 40,
+              "zoom": 1,
+              "darkInRef": 607776,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 0,
+              "meanAbsDiff": 0
+            }
+          ],
+          "settleFrames": [
+            {
+              "r": 1,
+              "pending": false,
+              "darkInRef": 607776,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 0,
+              "meanAbsDiff": 0
+            }
+          ]
+        },
+        "C": {
+          "gestureMaxMissingExactPct": 0,
+          "gestureAvgMissingExactPct": 0,
+          "gestureMaxBlankBlocks": 0,
+          "gestureAvgMeanDiff": 6.15,
+          "settleFramesCount": 1,
+          "settleMaxMissingExactPct": 0,
+          "settleMaxBlankBlocks": 0,
+          "finalChangedOver8Pct": 0.39,
+          "finalMissingExactPct": 0,
+          "keyFrames": [
+            {
+              "i": 0,
+              "zoom": 1,
+              "darkInRef": 607776,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 0.39,
+              "meanAbsDiff": 0.399
+            },
+            {
+              "i": 4,
+              "zoom": 1.48,
+              "darkInRef": 615614,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 6.77,
+              "meanAbsDiff": 2.015
+            },
+            {
+              "i": 8,
+              "zoom": 0.63,
+              "darkInRef": 595733,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 14.87,
+              "meanAbsDiff": 3.572
+            },
+            {
+              "i": 10,
+              "zoom": 0.71,
+              "darkInRef": 589616,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 13.15,
+              "meanAbsDiff": 3.17
+            },
+            {
+              "i": 22,
+              "zoom": 0.8,
+              "darkInRef": 607877,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 15.46,
+              "meanAbsDiff": 3.795
+            },
+            {
+              "i": 30,
+              "zoom": 0.71,
+              "darkInRef": 596086,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 13.03,
+              "meanAbsDiff": 3.154
+            },
+            {
+              "i": 35,
+              "zoom": 1.2,
+              "darkInRef": 617416,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 22.4,
+              "meanAbsDiff": 6.249
+            },
+            {
+              "i": 40,
+              "zoom": 1,
+              "darkInRef": 607776,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 0.39,
+              "meanAbsDiff": 0.399
+            }
+          ],
+          "settleFrames": [
+            {
+              "r": 1,
+              "pending": false,
+              "darkInRef": 607776,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 0.39,
+              "meanAbsDiff": 0.399
+            }
+          ]
+        },
+        "D": {
+          "gestureMaxMissingExactPct": 0,
+          "gestureAvgMissingExactPct": 0,
+          "gestureMaxBlankBlocks": 0,
+          "gestureAvgMeanDiff": 17.39,
+          "settleFramesCount": 1,
+          "settleMaxMissingExactPct": 0,
+          "settleMaxBlankBlocks": 0,
+          "finalChangedOver8Pct": 0.39,
+          "finalMissingExactPct": 0,
+          "keyFrames": [
+            {
+              "i": 0,
+              "zoom": 1,
+              "darkInRef": 607776,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 0.39,
+              "meanAbsDiff": 0.379
+            },
+            {
+              "i": 4,
+              "zoom": 1.48,
+              "darkInRef": 615614,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 73.67,
+              "meanAbsDiff": 31.37
+            },
+            {
+              "i": 8,
+              "zoom": 0.63,
+              "darkInRef": 595733,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 51.81,
+              "meanAbsDiff": 18.712
+            },
+            {
+              "i": 10,
+              "zoom": 0.71,
+              "darkInRef": 589616,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 56.02,
+              "meanAbsDiff": 19.479
+            },
+            {
+              "i": 22,
+              "zoom": 0.8,
+              "darkInRef": 607877,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 54.8,
+              "meanAbsDiff": 18.277
+            },
+            {
+              "i": 30,
+              "zoom": 0.71,
+              "darkInRef": 596086,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 55.61,
+              "meanAbsDiff": 19.355
+            },
+            {
+              "i": 35,
+              "zoom": 1.2,
+              "darkInRef": 617416,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 56.77,
+              "meanAbsDiff": 20.808
+            },
+            {
+              "i": 40,
+              "zoom": 1,
+              "darkInRef": 607776,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 0.39,
+              "meanAbsDiff": 0.379
+            }
+          ],
+          "settleFrames": [
+            {
+              "r": 1,
+              "pending": false,
+              "darkInRef": 607776,
+              "missingExactPaperPct": 0,
+              "missingNearPaperPct": 0,
+              "blankBlocks": 0,
+              "activeBlocks": 32,
+              "changedOver8Pct": 0.39,
+              "meanAbsDiff": 0.379
+            }
+          ]
+        }
+      }
+    }
+  },
+  "writeAfterZoom": {
+    "whileWritingMetrics": {
+      "darkInRef": 873387,
+      "missingExactPaperPct": 0,
+      "missingNearPaperPct": 0,
+      "blankBlocks": 0,
+      "activeBlocks": 32,
+      "changedOver8Pct": 33.17,
+      "meanAbsDiff": 8.429
+    },
+    "penUpConvergeFrames": 8,
+    "afterConvergeMetrics": {
+      "darkInRef": 876360,
+      "missingExactPaperPct": 0,
+      "missingNearPaperPct": 0,
+      "blankBlocks": 0,
+      "activeBlocks": 32,
+      "changedOver8Pct": 0.26,
+      "meanAbsDiff": 0.292
+    }
+  },
+  "jumpEvict": {
+    "totalEvictions": 37,
+    "overviewMB": 4.8,
+    "neverOverCap": true,
+    "steps": [
+      {
+        "step": 0,
+        "evictionsSoFar": 0,
+        "cacheMB": 12.86,
+        "firstFrameMissingPct": 0,
+        "firstFrameBlankBlocks": 0,
+        "settledChangedPct": 0.4
+      },
+      {
+        "step": 1,
+        "evictionsSoFar": 5,
+        "cacheMB": 15.88,
+        "firstFrameMissingPct": 0,
+        "firstFrameBlankBlocks": 0,
+        "settledChangedPct": 0.38
+      },
+      {
+        "step": 2,
+        "evictionsSoFar": 13,
+        "cacheMB": 15.88,
+        "firstFrameMissingPct": 0,
+        "firstFrameBlankBlocks": 0,
+        "settledChangedPct": 0.36
+      },
+      {
+        "step": 3,
+        "evictionsSoFar": 21,
+        "cacheMB": 15.88,
+        "firstFrameMissingPct": 0,
+        "firstFrameBlankBlocks": 0,
+        "settledChangedPct": 0.38
+      },
+      {
+        "step": 4,
+        "evictionsSoFar": 29,
+        "cacheMB": 15.88,
+        "firstFrameMissingPct": 0,
+        "firstFrameBlankBlocks": 0,
+        "settledChangedPct": 0.46
+      },
+      {
+        "step": 5,
+        "evictionsSoFar": 37,
+        "cacheMB": 15.88,
+        "firstFrameMissingPct": 0,
+        "firstFrameBlankBlocks": 0,
+        "settledChangedPct": 0.4
+      }
+    ]
+  },
+  "resizeDpr": null
+}

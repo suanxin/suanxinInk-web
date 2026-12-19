@@ -1,0 +1,638 @@
+// SPDX-License-Identifier: Apache-2.0
+
+import { SegmentedAnnotationLayer } from "../p3/band-layer.js";
+import { createSpaUrlWatcher } from "../p3/url-router.js";
+import { PointerStrokeGuard } from "./input-guard.js";
+import { SdkDocumentStore, createSdkIndexedDbStorage, createSdkMemoryStorage } from "./storage.js";
+import { InfiniteWhiteboard } from "./whiteboard.js";
+import { ShadowToolbar } from "./toolbar.js";
+
+/**
+ * Single-entry, framework-agnostic Web SDK for suanxin.xyz.
+ * Usage:
+ *   const ink = mountSuanxinInk({ contentRoot: document.getElementById("app-main") });
+ */
+export function mountSuanxinInk(options = {}) {
+  const contentRoot = options.contentRoot;
+  if (!contentRoot || !(contentRoot instanceof HTMLElement)) {
+    throw new Error("mountSuanxinInk requires a valid HTMLElement as options.contentRoot");
+  }
+
+  const lockedReadingWidth = options.lockedReadingWidth ?? 800;
+  const bandHeight = options.bandHeight ?? 1024;
+  const storage = options.storage || (typeof indexedDB !== "undefined"
+    ? createSdkIndexedDbStorage(options.dbName || "suanxin_ink_sdk_v1")
+    : createSdkMemoryStorage());
+
+  const state = {
+    mode: options.defaultMode || "split", // "web" | "split" | "whiteboard"
+    splitRatio: options.defaultSplitRatio ?? 0.52,
+    swapped: false,
+    tool: "pen", // "pen" | "highlighter" | "eraser" | "laser" | "browse"
+    penColor: "#dc2626",
+    hlColor: "#fde047",
+    penWidth: 4,
+    hlWidth: 22,
+    eraserRadius: 14,
+    lastActiveSurface: "web", // "web" | "whiteboard"
+    zoom: 1
+  };
+
+  // --- 1. Inject minimal scoped layout styles for the Flex split shell ---
+  const styleTag = document.createElement("style");
+  styleTag.dataset.suanxinInkStyle = "true";
+  styleTag.textContent = `
+    .sx-ink-shell {
+      display: flex; width: 100%; height: 100vh; overflow: hidden;
+      position: fixed; inset: 0; z-index: 1000; background: #f3f4f6;
+    }
+    .sx-ink-web-pane {
+      overflow: auto; background: #ffffff; min-width: 0; position: relative;
+    }
+    .sx-ink-web-stage {
+      position: relative; margin: 0 auto; min-height: 100%;
+    }
+    .sx-ink-web-input {
+      position: absolute; inset: 0; z-index: 25; touch-action: none; cursor: crosshair;
+    }
+    .sx-ink-web-laser {
+      position: fixed; inset: 0; pointer-events: none; z-index: 2147482000;
+    }
+    .sx-ink-divider {
+      width: 7px; background: #cbd5e1; cursor: col-resize; flex-shrink: 0;
+      transition: background 0.12s;
+    }
+    .sx-ink-divider:hover { background: #2563eb; }
+    .sx-ink-board-pane {
+      position: relative; min-width: 0; overflow: hidden; background: #f7f4ec;
+    }
+  `;
+  document.head.appendChild(styleTag);
+
+  // --- 2. Wrap contentRoot into Flex split shell (preserves DOM identity & listeners) ---
+  const originalParent = contentRoot.parentNode;
+  const originalNextSibling = contentRoot.nextSibling;
+
+  const shellEl = document.createElement("div");
+  shellEl.className = "sx-ink-shell";
+
+  const webPaneEl = document.createElement("div");
+  webPaneEl.className = "sx-ink-web-pane";
+
+  const webStageEl = document.createElement("div");
+  webStageEl.className = "sx-ink-web-stage";
+  webStageEl.appendChild(contentRoot);
+  webPaneEl.appendChild(webStageEl);
+
+  const dividerEl = document.createElement("div");
+  dividerEl.className = "sx-ink-divider";
+  dividerEl.title = "左右拖拽调整分屏比例";
+
+  const boardPaneEl = document.createElement("div");
+  boardPaneEl.className = "sx-ink-board-pane";
+
+  shellEl.appendChild(webPaneEl);
+  shellEl.appendChild(dividerEl);
+  shellEl.appendChild(boardPaneEl);
+  document.body.appendChild(shellEl);
+
+  // Strategy A (Frozen from P3): lock webpage content reading width so split resizing never reflows annotations
+  if (lockedReadingWidth > 0) {
+    webStageEl.style.width = `${lockedReadingWidth}px`;
+    webStageEl.style.minWidth = `${lockedReadingWidth}px`;
+    webStageEl.style.maxWidth = `${lockedReadingWidth}px`;
+  }
+
+  // --- 3. Webpage Segmented Transparent Annotation Layer + Hardened GAOMON M6 Input Guard ---
+  const webInputEl = document.createElement("div");
+  webInputEl.className = "sx-ink-web-input";
+  webStageEl.appendChild(webInputEl);
+
+  const webLayer = new SegmentedAnnotationLayer({
+    contentEl: webStageEl,
+    scrollEl: webPaneEl,
+    bandHeight,
+    showBandGuides: false,
+    blendMode: options.highlighterBlendMode || "multiply"
+  });
+
+  // Viewport-space laser canvas for webpage annotations
+  const webLaserCanvas = document.createElement("canvas");
+  webLaserCanvas.className = "sx-ink-web-laser";
+  document.body.appendChild(webLaserCanvas);
+  const webLaserCtx = webLaserCanvas.getContext("2d");
+  let webLaserPoints = [];
+  let webLaserRaf = null;
+
+  function resizeWebLaser() {
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    webLaserCanvas.width = Math.round(window.innerWidth * dpr);
+    webLaserCanvas.height = Math.round(window.innerHeight * dpr);
+    webLaserCanvas.style.width = `${window.innerWidth}px`;
+    webLaserCanvas.style.height = `${window.innerHeight}px`;
+  }
+  resizeWebLaser();
+  window.addEventListener("resize", resizeWebLaser);
+
+  function renderWebLaser() {
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    webLaserCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    webLaserCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+    const now = performance.now();
+    const ttl = 850;
+    webLaserPoints = webLaserPoints.filter((p) => now - p.t < ttl);
+    if (webLaserPoints.length === 0) return;
+
+    webLaserCtx.save();
+    webLaserCtx.lineCap = "round";
+    for (let i = 1; i < webLaserPoints.length; i++) {
+      const p0 = webLaserPoints[i - 1];
+      const p1 = webLaserPoints[i];
+      const alpha = Math.max(0, 1 - (now - p1.t) / ttl);
+      webLaserCtx.strokeStyle = `rgba(239, 68, 68, ${(alpha * 0.85).toFixed(3)})`;
+      webLaserCtx.lineWidth = 2 + 5 * alpha;
+      webLaserCtx.beginPath();
+      webLaserCtx.moveTo(p0.x, p0.y);
+      webLaserCtx.lineTo(p1.x, p1.y);
+      webLaserCtx.stroke();
+    }
+    const tip = webLaserPoints[webLaserPoints.length - 1];
+    webLaserCtx.fillStyle = "rgba(239, 68, 68, 0.9)";
+    webLaserCtx.beginPath();
+    webLaserCtx.arc(tip.x, tip.y, 6, 0, Math.PI * 2);
+    webLaserCtx.fill();
+    webLaserCtx.restore();
+
+    if (!webLaserRaf) {
+      webLaserRaf = requestAnimationFrame(() => {
+        webLaserRaf = null;
+        renderWebLaser();
+      });
+    }
+  }
+
+  // --- 4. Document Store (URL-keyed IndexedDB + Dual Undo/Redo + Multi-page + Whiteboard Lock) ---
+  const store = new SdkDocumentStore({
+    storage,
+    initialUrl: window.location.href,
+    normalizeOptions: options.normalizeUrlOptions
+  });
+
+  function getToolConfig() {
+    return {
+      tool: state.tool,
+      color: state.tool === "highlighter" ? state.hlColor : state.penColor,
+      width: state.tool === "highlighter" ? state.hlWidth : state.penWidth,
+      eraserRadius: state.eraserRadius
+    };
+  }
+
+  // --- 5. Infinite Whiteboard Instance ---
+  const whiteboard = new InfiniteWhiteboard({
+    containerEl: boardPaneEl,
+    getToolConfig,
+    loadImageBlob: (blobId) => storage.getBlob(blobId),
+    onActiveSurface: (surface) => {
+      state.lastActiveSurface = surface;
+      syncToolbar();
+    },
+    onViewportChange: (vp) => {
+      state.zoom = vp.zoom;
+      const page = store.getActiveBoardPage();
+      page.viewport = { ...vp };
+      syncToolbar();
+    },
+    onCommitStrokes: (nextStrokes) => {
+      store.commitBoardChange((page) => {
+        page.strokes = nextStrokes;
+      });
+      store.persist();
+      syncToolbar();
+    },
+    onCommitImages: (nextImages) => {
+      store.commitBoardChange((page) => {
+        page.images = nextImages;
+      });
+      store.persist();
+      syncToolbar();
+    }
+  });
+
+  // --- 6. Webpage Input Handlers (using hardened PointerStrokeGuard) ---
+  const webGuard = new PointerStrokeGuard();
+  let webActiveStroke = null;
+  let webEraserPrev = null;
+  let webEraserChanged = false;
+
+  function toWebPoint(e, pressure) {
+    const rect = webStageEl.getBoundingClientRect();
+    return {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+      pressure
+    };
+  }
+
+  webInputEl.addEventListener("pointerdown", (e) => {
+    if (state.tool === "browse") return;
+    state.lastActiveSurface = "web";
+    const started = webGuard.begin(e);
+    if (!started) return;
+    webInputEl.setPointerCapture(e.pointerId);
+
+    if (state.tool === "laser") {
+      webLaserPoints.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+      renderWebLaser();
+      return;
+    }
+
+    const pt = toWebPoint(e, started.pressure);
+    if (state.tool === "eraser") {
+      webEraserPrev = pt;
+      webEraserChanged = false;
+      const hit = webLayer.eraseBySegment(pt.x, pt.y, pt.x, pt.y, state.eraserRadius);
+      if (hit.length > 0) webEraserChanged = true;
+      return;
+    }
+
+    const cfg = getToolConfig();
+    webActiveStroke = {
+      id: `web_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      tool: cfg.tool,
+      color: cfg.color,
+      width: cfg.width,
+      alpha: cfg.tool === "highlighter" ? 0.36 : 1,
+      points: [pt]
+    };
+    webLayer.beginLiveStroke(webActiveStroke);
+  });
+
+  webInputEl.addEventListener("pointermove", (e) => {
+    const accepted = webGuard.acceptMove(e);
+    if (!accepted) return;
+
+    if (state.tool === "laser") {
+      webLaserPoints.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+      renderWebLaser();
+      return;
+    }
+
+    if (state.tool === "eraser" && webEraserPrev) {
+      const pt = toWebPoint(e, accepted.pressure);
+      const hit = webLayer.eraseBySegment(webEraserPrev.x, webEraserPrev.y, pt.x, pt.y, state.eraserRadius);
+      if (hit.length > 0) webEraserChanged = true;
+      webEraserPrev = pt;
+      return;
+    }
+
+    if (!webActiveStroke) return;
+    const coalesced = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [e];
+    const list = coalesced.length > 0 ? coalesced : [e];
+    for (const ce of list) {
+      const p = webGuard.resolvePressure(ce.pressure, accepted.pointerType, false);
+      webGuard.lastValidPressure = p;
+      webActiveStroke.points.push(toWebPoint(ce, p));
+    }
+    webLayer.updateLiveStroke(webActiveStroke);
+  });
+
+  const handleWebEnd = (e, isCancel) => {
+    const ended = webGuard.end(e, isCancel);
+    if (!ended.matched) return;
+
+    if (webEraserPrev) {
+      webEraserPrev = null;
+      if (webEraserChanged) {
+        webEraserChanged = false;
+        store.commitWebChange(webLayer.strokes);
+        store.persist();
+        syncToolbar();
+      }
+      return;
+    }
+
+    if (webActiveStroke) {
+      const stroke = webActiveStroke;
+      webActiveStroke = null;
+      if (!isCancel || stroke.points.length >= 2) {
+        webLayer.commitStroke(stroke);
+        store.commitWebChange(webLayer.strokes);
+        store.persist();
+        syncToolbar();
+      } else {
+        webLayer.clearLiveStroke();
+      }
+    }
+  };
+
+  webInputEl.addEventListener("pointerup", (e) => handleWebEnd(e, false));
+  webInputEl.addEventListener("pointercancel", (e) => handleWebEnd(e, true));
+  webInputEl.addEventListener("contextmenu", (e) => e.preventDefault());
+  webPaneEl.addEventListener("selectstart", (e) => {
+    if (state.tool !== "browse") e.preventDefault();
+  });
+
+  // --- 7. Split-Screen Layout & Draggable Divider ---
+  function applyLayout() {
+    shellEl.style.flexDirection = state.swapped ? "row-reverse" : "row";
+    if (state.mode === "web") {
+      webPaneEl.style.display = "block";
+      webPaneEl.style.flex = "1 1 100%";
+      dividerEl.style.display = "none";
+      boardPaneEl.style.display = "none";
+    } else if (state.mode === "whiteboard") {
+      webPaneEl.style.display = "none";
+      dividerEl.style.display = "none";
+      boardPaneEl.style.display = "block";
+      boardPaneEl.style.flex = "1 1 100%";
+    } else {
+      webPaneEl.style.display = "block";
+      dividerEl.style.display = "block";
+      boardPaneEl.style.display = "block";
+      webPaneEl.style.flex = `0 0 ${(state.splitRatio * 100).toFixed(2)}%`;
+      boardPaneEl.style.flex = `1 1 ${((1 - state.splitRatio) * 100).toFixed(2)}%`;
+    }
+    webInputEl.style.pointerEvents = state.tool === "browse" ? "none" : "auto";
+    whiteboard.resize();
+    syncToolbar();
+  }
+
+  let dividerDragging = false;
+  dividerEl.addEventListener("pointerdown", (e) => {
+    dividerDragging = true;
+    dividerEl.setPointerCapture(e.pointerId);
+  });
+  dividerEl.addEventListener("pointermove", (e) => {
+    if (!dividerDragging) return;
+    const rect = shellEl.getBoundingClientRect();
+    const raw = state.swapped
+      ? (rect.right - e.clientX) / rect.width
+      : (e.clientX - rect.left) / rect.width;
+    state.splitRatio = Math.max(0.25, Math.min(0.85, raw));
+    applyLayout();
+  });
+  dividerEl.addEventListener("pointerup", () => {
+    dividerDragging = false;
+  });
+
+  // --- 8. Shadow DOM Toolbar & Actions ---
+  const toolbar = new ShadowToolbar({
+    onAction: (act) => handleAction(act)
+  });
+
+  function syncToolbar() {
+    const snap = store.getSnapshot();
+    const canUndo = state.lastActiveSurface === "web" ? snap.canUndoWeb : snap.canUndoBoard;
+    const canRedo = state.lastActiveSurface === "web" ? snap.canRedoWeb : snap.canRedoBoard;
+    toolbar.renderState({
+      mode: state.mode,
+      swapped: state.swapped,
+      whiteboardLocked: snap.whiteboardLocked,
+      tool: state.tool,
+      penColor: state.penColor,
+      hlColor: state.hlColor,
+      penWidth: state.penWidth,
+      canUndo,
+      canRedo,
+      activeBoardIndex: snap.activeBoardIndex,
+      boardPageCount: snap.boardPages.length,
+      zoom: state.zoom
+    });
+  }
+
+  async function handleAction(act) {
+    if (act.startsWith("mode:")) {
+      state.mode = act.slice(5);
+      if (state.mode === "whiteboard") state.lastActiveSurface = "whiteboard";
+      else if (state.mode === "web") state.lastActiveSurface = "web";
+      applyLayout();
+      return;
+    }
+    if (act === "swap") {
+      state.swapped = !state.swapped;
+      applyLayout();
+      return;
+    }
+    if (act === "lockBoard") {
+      store.setWhiteboardLocked(!store.whiteboardLocked);
+      syncToolbar();
+      return;
+    }
+    if (act.startsWith("tool:")) {
+      state.tool = act.slice(5);
+      applyLayout();
+      return;
+    }
+    if (act.startsWith("color:")) {
+      const hex = act.slice(6);
+      if (state.tool === "highlighter") state.hlColor = hex;
+      else state.penColor = hex;
+      syncToolbar();
+      return;
+    }
+    if (act.startsWith("width:")) {
+      state.penWidth = Number(act.slice(6));
+      syncToolbar();
+      return;
+    }
+    if (act === "undo") {
+      if (state.lastActiveSurface === "web") {
+        if (store.undoWeb()) {
+          webLayer.setStrokes(store.webStrokes);
+          await store.persist();
+        }
+      } else if (store.undoBoard()) {
+        await whiteboard.loadPageData(store.getActiveBoardPage());
+        await store.persist();
+      }
+      syncToolbar();
+      return;
+    }
+    if (act === "redo") {
+      if (state.lastActiveSurface === "web") {
+        if (store.redoWeb()) {
+          webLayer.setStrokes(store.webStrokes);
+          await store.persist();
+        }
+      } else if (store.redoBoard()) {
+        await whiteboard.loadPageData(store.getActiveBoardPage());
+        await store.persist();
+      }
+      syncToolbar();
+      return;
+    }
+    if (act === "clearWeb") {
+      if (webLayer.strokes.length > 0) {
+        webLayer.clearAll();
+        store.commitWebChange([]);
+        await store.persist();
+        syncToolbar();
+      }
+      return;
+    }
+    if (act === "clearBoard") {
+      store.commitBoardChange((page) => {
+        page.strokes = [];
+        page.images = [];
+      });
+      await whiteboard.loadPageData(store.getActiveBoardPage());
+      await store.persist();
+      syncToolbar();
+      return;
+    }
+    if (act === "pagePrev") {
+      if (store.selectBoardPage(store.activeBoardIndex - 1)) {
+        await whiteboard.loadPageData(store.getActiveBoardPage());
+        await store.persist();
+        syncToolbar();
+      }
+      return;
+    }
+    if (act === "pageNext") {
+      if (store.selectBoardPage(store.activeBoardIndex + 1)) {
+        await whiteboard.loadPageData(store.getActiveBoardPage());
+        await store.persist();
+        syncToolbar();
+      }
+      return;
+    }
+    if (act === "pageAdd") {
+      store.addBoardPage();
+      await whiteboard.loadPageData(store.getActiveBoardPage());
+      await store.persist();
+      syncToolbar();
+      return;
+    }
+    if (act === "zoomReset") {
+      whiteboard.resetView();
+      return;
+    }
+  }
+
+  // --- 9. Keyboard Shortcuts & System Screenshot Ctrl+V Paste ---
+  const onKeyDown = (e) => {
+    const tag = (e.target?.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || e.target?.isContentEditable) return;
+
+    if (e.code === "Space") {
+      whiteboard.setSpacePressed(true);
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      handleAction(e.shiftKey ? "redo" : "undo");
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+      e.preventDefault();
+      handleAction("redo");
+      return;
+    }
+    if (e.key === "Delete" || e.key === "Backspace") {
+      if (whiteboard.deleteSelectedImage()) {
+        e.preventDefault();
+      }
+      return;
+    }
+    if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+      const k = e.key.toLowerCase();
+      if (k === "p") handleAction("tool:pen");
+      else if (k === "h") handleAction("tool:highlighter");
+      else if (k === "e") handleAction("tool:eraser");
+      else if (k === "l") handleAction("tool:laser");
+      else if (k === "v") handleAction("tool:browse");
+    }
+  };
+
+  const onKeyUp = (e) => {
+    if (e.code === "Space") whiteboard.setSpacePressed(false);
+  };
+
+  async function pasteImageBlob(blob) {
+    if (state.mode === "web") {
+      state.mode = "split";
+      applyLayout();
+    }
+    state.lastActiveSurface = "whiteboard";
+    state.tool = "browse"; // Switch to select mode so user can immediately move/resize the screenshot
+    applyLayout();
+
+    const blobId = `blob_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    await storage.saveBlob(blobId, blob);
+    return whiteboard.addPastedImageBlob(blobId, blob);
+  }
+
+  const onPaste = async (e) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type && item.type.startsWith("image/")) {
+        const blob = item.getAsFile();
+        if (blob) {
+          e.preventDefault();
+          await pasteImageBlob(blob);
+          break;
+        }
+      }
+    }
+  };
+
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("paste", onPaste);
+
+  // --- 10. SPA URL Watcher ---
+  const urlWatcher = createSpaUrlWatcher(async ({ url, keyChanged }) => {
+    if (!keyChanged) return;
+    const { snapshot } = await store.switchUrl(url);
+    webLayer.setStrokes(snapshot.webStrokes);
+    await whiteboard.loadPageData(snapshot.activeBoardPage);
+    syncToolbar();
+  }, options.normalizeUrlOptions);
+
+  // Initial state hydration
+  const readyPromise = store.loadCurrent().then(async (snap) => {
+    webLayer.setStrokes(snap.webStrokes);
+    await whiteboard.loadPageData(snap.activeBoardPage);
+    applyLayout();
+    return snap;
+  });
+
+  return {
+    readyPromise,
+    store,
+    webLayer,
+    whiteboard,
+    setMode: (mode) => handleAction(`mode:${mode}`),
+    setTool: (tool) => handleAction(`tool:${tool}`),
+    swapSides: () => handleAction("swap"),
+    setWhiteboardLocked: (locked) => {
+      store.setWhiteboardLocked(locked);
+      syncToolbar();
+    },
+    addBoardPage: () => handleAction("pageAdd"),
+    pasteImageBlob,
+    getState: () => ({
+      ...state,
+      store: store.getSnapshot()
+    }),
+    destroy() {
+      urlWatcher.dispose();
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("paste", onPaste);
+      window.removeEventListener("resize", resizeWebLaser);
+      if (webLaserRaf) cancelAnimationFrame(webLaserRaf);
+      webLaserCanvas.remove();
+      webLayer.destroy();
+      whiteboard.destroy();
+      toolbar.destroy();
+      if (originalParent) {
+        originalParent.insertBefore(contentRoot, originalNextSibling);
+      }
+      shellEl.remove();
+      styleTag.remove();
+    }
+  };
+}

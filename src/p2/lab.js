@@ -6,6 +6,7 @@ import { FrameRecorder } from "./stats.js";
 import { FullRedrawStrategy } from "./strategies/full-redraw.js";
 import { ScreenBitmapStrategy } from "./strategies/screen-bitmap.js";
 import { TileCacheStrategy } from "./strategies/tile-cache.js";
+import { ProgressiveTileCacheStrategy } from "./strategies/progressive-tile-cache.js";
 import { buildFixtureScript, buildShortScript, buildLongScript } from "./scripts.js";
 import { ActiveWriter } from "./writer.js";
 import { cloneViewport, easeInOutCubic, makeViewport, snapViewport } from "./viewport.js";
@@ -336,18 +337,29 @@ function planScenario(scenario, elapsed, durationMs, width, height) {
     }
     return { viewport: makeViewport(0, 0, 1.5), gestureActive: false, jumpIndex: -1 };
   }
-  const phase = durationMs > 0 ? (elapsed / durationMs) * Math.PI * 2 : 0;
+  const progress = durationMs > 0 ? Math.min(1, Math.max(0, elapsed / durationMs)) : 0;
+  const phase = progress * Math.PI * 2;
   if (scenario === "pan-horizontal") return { viewport: makeViewport(Math.sin(phase) * width * 1.1, 0, 1), gestureActive: true, jumpIndex: -1 };
   if (scenario === "pan-vertical") return { viewport: makeViewport(0, Math.sin(phase) * height * 1.1, 1), gestureActive: true, jumpIndex: -1 };
   if (scenario === "pan-diagonal") return { viewport: makeViewport(Math.sin(phase) * width * 0.95, Math.sin(phase) * height * 0.95, 1), gestureActive: true, jumpIndex: -1 };
   if (scenario === "zoom") {
-    const progress = Math.min(1, Math.max(0, elapsed / durationMs));
     const zoom = Math.pow(2, 0.585 * progress + Math.sin(progress * Math.PI * 4));
     return { viewport: makeViewport(0, 0, zoom), gestureActive: true, jumpIndex: -1 };
   }
   if (scenario === "pan-zoom") {
     return {
       viewport: makeViewport(Math.sin(phase) * width * 0.85, Math.sin(phase * 0.75 + 0.3) * height * 0.55, Math.pow(2, Math.sin(phase * 0.6) * 0.8)),
+      gestureActive: true,
+      jumpIndex: -1
+    };
+  }
+  if (scenario === "rapid-reversal") {
+    // Rapidly reversing pan+zoom directions (triangle/sawtooth-like reversals)
+    const rev = Math.sin(phase * 3) * (1 - 0.3 * Math.cos(phase * 5));
+    const revY = Math.cos(phase * 2.5) * Math.sin(phase * 4) * 0.6;
+    const z = Math.pow(2, Math.sin(phase * 3.5) * 0.7);
+    return {
+      viewport: makeViewport(rev * width * 0.75, revY * height * 0.6, z),
       gestureActive: true,
       jumpIndex: -1
     };
@@ -379,7 +391,11 @@ export async function runScenario(config = {}) {
   if (!state.scene) throw new Error("P2Lab.prepareScene() first");
   const scenario = config.scenario || "write-sustained";
   const strategyName = config.strategy || "A";
-  const Strategy = strategyName === "A" ? FullRedrawStrategy : strategyName === "B" ? ScreenBitmapStrategy : strategyName === "C" ? TileCacheStrategy : null;
+  const Strategy = strategyName === "A" ? FullRedrawStrategy
+    : strategyName === "B" ? ScreenBitmapStrategy
+    : strategyName === "C" ? TileCacheStrategy
+    : strategyName === "D" ? ProgressiveTileCacheStrategy
+    : null;
   if (!Strategy) throw new Error("unknown strategy: " + strategyName);
   const width = state.width;
   const height = state.height;
@@ -388,7 +404,7 @@ export async function runScenario(config = {}) {
   const script = await getScript(config.inputScript || scriptNameFor(scenario));
   const scriptOffset = scenario === "write-after-viewport" ? 1500 : 0;
   const durationMs = config.durationMs ?? (script ? scriptOffset + script.durationMs + 60 : 4000);
-  const strategy = new Strategy({ canvas: state.canvas, ctx: state.ctx, scene: state.scene, width, height, dpr });
+  const strategy = new Strategy({ canvas: state.canvas, ctx: state.ctx, scene: state.scene, width, height, dpr, ...(config.strategyOptions || {}) });
   const initialViewport = snapViewport(makeViewport(0, 0, 1), width, height, dpr);
   const warmupFrames = config.warmupFrames ?? P2.warmupFrames;
   const warmupDraws = [];
@@ -447,7 +463,15 @@ export async function runScenario(config = {}) {
       previousJumpIndex = plan.jumpIndex;
     }
     const telemetryStartedAt = performance.now();
-    recorder.noteFrame(now, { drawMs, inputWorkMs, geometryMs, hasInput: Boolean(writer), hasGeometry: Boolean(writer) });
+    recorder.noteFrame(now, {
+      drawMs,
+      inputWorkMs,
+      geometryMs,
+      hasInput: Boolean(writer),
+      hasGeometry: Boolean(writer),
+      vectorStrokes: strategy.lastVectorStrokesDrawn ?? null,
+      reuseRatio: strategy.lastCacheReuseRatio ?? null
+    });
     recorder.telemetrySamples.push(performance.now() - telemetryStartedAt);
     previousGesture = plan.gestureActive;
     lastPlan = plan;
@@ -455,7 +479,10 @@ export async function runScenario(config = {}) {
     if (elapsed >= durationMs) break;
     now = await nextFrame();
   }
-  recorder.finish(lastFrameNow);
+  // P2.1: Flush one trailing rAF so the final frame's draw work and resulting dt are recorded.
+  const flushNow = await nextFrame();
+  recorder.noteFrame(flushNow, { isFlush: true });
+  recorder.finish(flushNow);
   state.activeRecorder = null;
   let afterRunRestore = false;
   if (lastPlan && lastPlan.gestureActive) {
@@ -470,12 +497,32 @@ export async function runScenario(config = {}) {
     postRestoreRenderMs = performance.now() - startedAt;
   }
   const postRestoreFrames = [];
-  if (afterRunRestore) {
-    let previous = lastFrameNow;
-    for (let index = 0; index < 2; index++) {
+  let progressiveConvergeFrames = 0;
+  let progressiveConvergeMs = 0;
+  if (afterRunRestore || (strategy.hasPendingWork && strategy.hasPendingWork())) {
+    const convergeStart = performance.now();
+    let previous = flushNow;
+    let idleAfterConverge = 0;
+    const maxPostFrames = 60;
+    for (let index = 0; index < maxPostFrames; index++) {
       const nextNow = await nextFrame();
-      postRestoreFrames.push({ dt: nextNow - previous, drawMs: null });
+      let stepDrawMs = null;
+      const hadPending = Boolean(strategy.hasPendingWork && strategy.hasPendingWork());
+      if (hadPending && lastPlan) {
+        const s0 = performance.now();
+        strategy.render(lastPlan.viewport, null, writer ? writer.dynamicStrokes : [], false);
+        stepDrawMs = performance.now() - s0;
+        progressiveConvergeFrames += 1;
+        progressiveConvergeMs = performance.now() - convergeStart;
+        idleAfterConverge = 0;
+      } else {
+        idleAfterConverge += 1;
+      }
+      const pendingAfter = Boolean(strategy.hasPendingWork && strategy.hasPendingWork());
+      postRestoreFrames.push({ dt: nextNow - previous, drawMs: stepDrawMs, pendingAfter });
       previous = nextNow;
+      // P2.2 Fix: Always observe >= 2 idle rAFs AFTER the final tile submission so trailing stall is never missed.
+      if (!pendingAfter && idleAfterConverge >= 2) break;
     }
   }
   const summary = recorder.summary();
@@ -502,6 +549,9 @@ export async function runScenario(config = {}) {
     postRestoreRenderMs,
     postRestoreFrames,
     lastRenderMs,
+    finalViewport: lastPlan ? cloneViewport(lastPlan.viewport) : null,
+    progressiveConvergeFrames,
+    progressiveConvergeMs,
     memoryBefore,
     memoryAfter,
     loafEntries,
@@ -557,27 +607,45 @@ function countInkPixels(pixels) {
   return count;
 }
 
-/** Time the first full-quality render of the current scene for one strategy. */
-export async function measureFirstPaint(strategyName) {
+/**
+ * Time the first render of the current scene, separating JS command submission,
+ * subsequent rAF ticks, and synchronous backing-store pixel readback flush.
+ * None of these is external photon-to-glass display latency.
+ */
+export async function measureFirstPaint(strategyName, strategyOptions = {}) {
   if (!state.initialized || !state.scene) throw new Error("P2Lab.init() and prepareScene() first");
-  const Strategy = strategyName === "A" ? FullRedrawStrategy : strategyName === "B" ? ScreenBitmapStrategy : TileCacheStrategy;
+  const Strategy = strategyName === "A" ? FullRedrawStrategy
+    : strategyName === "B" ? ScreenBitmapStrategy
+    : strategyName === "C" ? TileCacheStrategy
+    : ProgressiveTileCacheStrategy;
   const constructedAt = performance.now();
-  const strategy = new Strategy({ canvas: state.canvas, ctx: state.ctx, scene: state.scene, width: state.width, height: state.height, dpr: state.dpr });
+  const strategy = new Strategy({ canvas: state.canvas, ctx: state.ctx, scene: state.scene, width: state.width, height: state.height, dpr: state.dpr, ...strategyOptions });
   const constructedMs = performance.now() - constructedAt;
   const viewport = snapViewport(makeViewport(0, 0, 1), state.width, state.height, state.dpr);
   const renderStartedAt = performance.now();
   strategy.render(viewport, null, [], false);
-  const renderMs = performance.now() - renderStartedAt;
+  const jsSubmitMs = performance.now() - renderStartedAt;
   await nextFrame();
-  const firstFrameAt = performance.now();
+  const firstRafAt = performance.now();
+  await nextFrame();
+  const secondRafAt = performance.now();
+  const readbackStart = performance.now();
+  state.ctx.getImageData(0, 0, 1, 1);
+  const pixelReadbackMs = performance.now() - readbackStart;
+  const inkPixels = countInkPixels(getCanvasPixels());
   const stats = strategy.getStats();
   strategy.dispose();
   return {
     strategy: strategyName,
     constructedMs,
-    renderMs,
-    firstFrameWaitMs: Math.max(0, firstFrameAt - renderStartedAt - renderMs),
-    totalFromConstructMs: firstFrameAt - constructedAt,
+    jsSubmitMs,
+    renderMs: jsSubmitMs,
+    firstRafWaitMs: Math.max(0, firstRafAt - renderStartedAt - jsSubmitMs),
+    secondRafWaitMs: Math.max(0, secondRafAt - firstRafAt),
+    pixelReadbackMs,
+    totalToSecondRafMs: secondRafAt - constructedAt,
+    inkPixels,
+    note: "jsSubmitMs=JS command recording; first/secondRafWaitMs=rAF ticks; pixelReadbackMs=forced sync wait + 1x1 pixel readback (includes wait/readback overhead, not pure rasterization or photon latency)",
     stats,
     memoryAfter: memorySnapshot()
   };
@@ -665,6 +733,46 @@ export async function previewQualityCheck(options = {}) {
   return result;
 }
 
+
+/** Run an exact fixed sequence of viewports across one strategy for equal-work comparison. */
+export async function runFixedSequence({ strategy: strategyName = "A", viewports = [], gestureActive = true, strategyOptions = {} } = {}) {
+  if (!state.initialized || !state.scene) throw new Error("P2Lab.init() and prepareScene() first");
+  const Strategy = strategyName === "A" ? FullRedrawStrategy
+    : strategyName === "B" ? ScreenBitmapStrategy
+    : strategyName === "C" ? TileCacheStrategy
+    : ProgressiveTileCacheStrategy;
+  const width = state.width, height = state.height, dpr = state.dpr;
+  const strategy = new Strategy({ canvas: state.canvas, ctx: state.ctx, scene: state.scene, width, height, dpr, ...strategyOptions });
+  const initialViewport = snapViewport(makeViewport(0, 0, 1), width, height, dpr);
+  strategy.render(initialViewport, null, [], false);
+  await nextFrame();
+  const refreshMs = state.refreshMs || P2.defaultRefreshMs;
+  const recorder = new FrameRecorder({ refreshMs, longFrameFactor: P2.longFrameFactor, stallThresholdMs: P2.stallThresholdMs });
+  const firstNow = await nextFrame();
+  recorder.begin(firstNow, document.visibilityState);
+  let now = firstNow;
+  for (let i = 0; i < viewports.length; i++) {
+    const vp = snapViewport(viewports[i], width, height, dpr);
+    const t0 = performance.now();
+    strategy.render(vp, null, [], gestureActive);
+    const drawMs = performance.now() - t0;
+    recorder.noteFrame(now, {
+      drawMs,
+      vectorStrokes: strategy.lastVectorStrokesDrawn ?? null,
+      reuseRatio: strategy.lastCacheReuseRatio ?? null
+    });
+    now = await nextFrame();
+  }
+  recorder.noteFrame(now, { isFlush: true });
+  recorder.finish(now);
+  const summary = recorder.summary();
+  const stats = strategy.getStats();
+  const finalViewport = viewports.length ? snapViewport(viewports[viewports.length - 1], width, height, dpr) : initialViewport;
+  const visibleEnd = countVisible(state.scene, [], finalViewport, width, height);
+  strategy.dispose();
+  return { strategy: strategyName, stepCount: viewports.length, frameSummary: summary, strategyStats: stats, finalViewport: cloneViewport(finalViewport), visibleEnd };
+}
+
 export function getStatus() {
   return {
     initialized: state.initialized,
@@ -678,5 +786,5 @@ export function getStatus() {
 }
 
 if (typeof window !== "undefined") {
-  window.P2Lab = { init, isInitialized, getEnvironment, calibrateRefresh, prepareScene, prepareSceneChunked, measureFirstPaint, runScenario, qualityCheck, previewQualityCheck, capturePng, getStatus };
+  window.P2Lab = { init, isInitialized, getEnvironment, calibrateRefresh, prepareScene, prepareSceneChunked, measureFirstPaint, runScenario, runFixedSequence, qualityCheck, previewQualityCheck, capturePng, getStatus };
 }

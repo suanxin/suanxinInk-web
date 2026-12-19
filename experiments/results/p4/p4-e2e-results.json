@@ -1,0 +1,34 @@
+{
+  "verifiedAt": "2026-12-19T13:40:52.208Z",
+  "consoleErrors": [],
+  "pasteResult": {
+    "id": "img_1797687651320_s8i6",
+    "blobId": "blob_1797687651314_7rejo",
+    "x": 262,
+    "y": 405,
+    "width": 160,
+    "height": 90
+  },
+  "beforeLock": {
+    "mode": "split",
+    "urlKey": "http://sdkdemo.test/sdk-demo.html?problem=1001",
+    "webStrokes": 1,
+    "boardPages": 2,
+    "page1Strokes": 1,
+    "page1Images": 1
+  },
+  "afterLockedSwitch": {
+    "urlKey": "http://sdkdemo.test/sdk-demo.html?problem=1002",
+    "webStrokes": 0,
+    "boardPages": 2,
+    "whiteboardLocked": true
+  },
+  "afterReload": {
+    "urlKey": "http://sdkdemo.test/sdk-demo.html?problem=1001",
+    "webStrokes": 1,
+    "boardPages": 2,
+    "page1Strokes": 1,
+    "page1Images": 1,
+    "toolbarShadowPresent": true
+  }
+}

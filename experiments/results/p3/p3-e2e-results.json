@@ -1,0 +1,112 @@
+{
+  "verifiedAt": "2026-12-19T13:40:49.309Z",
+  "consoleErrors": [],
+  "exp1State": {
+    "counts": {
+      "total": 13,
+      "pointercancel": 0,
+      "contextmenu": 0,
+      "selectstart": 0,
+      "wheel": 0,
+      "sideOrRight": 0,
+      "coalescedSum": 11,
+      "moveEvents": 11
+    },
+    "strokeCount": 1
+  },
+  "exp2Init": {
+    "pageWidth": 860,
+    "pageHeight": 14701,
+    "dpr": 1,
+    "bandHeight": 1024,
+    "totalBands": 15,
+    "activeBands": 0,
+    "activeBandIndices": [],
+    "strokeCount": 0,
+    "allocatedPixels": 0,
+    "estimatedVramMB": 0,
+    "fullPageVramMB": 48.23,
+    "scrollRedrawCount": 0
+  },
+  "exp2CrossResult": {
+    "stats": {
+      "pageWidth": 860,
+      "pageHeight": 14701,
+      "dpr": 1,
+      "bandHeight": 1024,
+      "totalBands": 15,
+      "activeBands": 2,
+      "activeBandIndices": [
+        0,
+        1
+      ],
+      "strokeCount": 1,
+      "allocatedPixels": 1761280,
+      "estimatedVramMB": 6.72,
+      "fullPageVramMB": 48.23,
+      "scrollRedrawCount": 0
+    },
+    "bandPixels": {
+      "0": 434,
+      "1": 475
+    },
+    "contentTop": -595
+  },
+  "exp3Locked": {
+    "strategy": "locked",
+    "paneWidth": 703,
+    "contentWidth": 760,
+    "maxDy": "0 px",
+    "reflowLines": "0 行",
+    "strokeCount": 3
+  },
+  "exp3Reflow": {
+    "strategy": "reflow-anchor",
+    "paneWidth": 703,
+    "contentWidth": 703,
+    "maxDy": "79 px",
+    "reflowLines": "1 行",
+    "strokeCount": 3
+  },
+  "hlUniformity": {
+    "singleRGBA": [
+      252,
+      225,
+      72,
+      92
+    ],
+    "crossRGBA": [
+      252,
+      225,
+      72,
+      92
+    ],
+    "identical": true
+  },
+  "eraserCheck": {
+    "erasedSingle": [
+      "hl_self_cross"
+    ],
+    "afterSingleCount": 0,
+    "afterSingleBands": 0
+  },
+  "stressErase": {
+    "before": 500,
+    "erasedCount": 26,
+    "after": 474,
+    "dtMs": 2.6
+  },
+  "lockedSwitchCheck": {
+    "urlKey": "http://p3lab.test/p3.html?problem=1002",
+    "webCount": 0,
+    "boardCount": 1,
+    "boardIds": [
+      "p1001_board"
+    ]
+  },
+  "afterReloadSnap": {
+    "webCount": 1,
+    "boardCount": 1,
+    "urlKey": "http://p3lab.test/p3.html?problem=1001"
+  }
+}

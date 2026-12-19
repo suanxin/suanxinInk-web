@@ -1,0 +1,98 @@
+{
+  "avgVisA": 2058,
+  "avgStripStrokesBC": 1732,
+  "avgStripAreaPct": 68.4,
+  "avgCacheReusePct": 31.6,
+  "maxStripStrokesBC": 3963,
+  "zeroReuseFrames": 3,
+  "totalFrames": 40,
+  "dense5kBreakdown": {
+    "visibleStrokes": 5000,
+    "queryMs": 0.6,
+    "jsRecordMs": 16.4,
+    "rasterFlushMs": 130.8,
+    "ratioFlushToJS": 7.98
+  },
+  "sampleFrames": [
+    {
+      "i": 0,
+      "p": 0,
+      "zoom": 1,
+      "visA": 2793,
+      "stripStrokesBC": 812,
+      "stripAreaPct": 16.3,
+      "cacheReusePct": 83.7,
+      "stripsCount": 1
+    },
+    {
+      "i": 5,
+      "p": 0.13,
+      "zoom": 1.29,
+      "visA": 1811,
+      "stripStrokesBC": 1766,
+      "stripAreaPct": 79.2,
+      "cacheReusePct": 20.8,
+      "stripsCount": 2
+    },
+    {
+      "i": 10,
+      "p": 0.26,
+      "zoom": 1.58,
+      "visA": 1344,
+      "stripStrokesBC": 1344,
+      "stripAreaPct": 100,
+      "cacheReusePct": 0,
+      "stripsCount": 1
+    },
+    {
+      "i": 15,
+      "p": 0.38,
+      "zoom": 1.73,
+      "visA": 1163,
+      "stripStrokesBC": 1174,
+      "stripAreaPct": 78.6,
+      "cacheReusePct": 21.4,
+      "stripsCount": 2
+    },
+    {
+      "i": 20,
+      "p": 0.51,
+      "zoom": 1.68,
+      "visA": 1093,
+      "stripStrokesBC": 288,
+      "stripAreaPct": 4.2,
+      "cacheReusePct": 95.8,
+      "stripsCount": 1
+    },
+    {
+      "i": 25,
+      "p": 0.64,
+      "zoom": 1.44,
+      "visA": 1416,
+      "stripStrokesBC": 1084,
+      "stripAreaPct": 72.9,
+      "cacheReusePct": 27.1,
+      "stripsCount": 1
+    },
+    {
+      "i": 30,
+      "p": 0.77,
+      "zoom": 1.14,
+      "visA": 2281,
+      "stripStrokesBC": 2478,
+      "stripAreaPct": 93.3,
+      "cacheReusePct": 6.7,
+      "stripsCount": 2
+    },
+    {
+      "i": 35,
+      "p": 0.9,
+      "zoom": 0.88,
+      "visA": 3703,
+      "stripStrokesBC": 3295,
+      "stripAreaPct": 77.2,
+      "cacheReusePct": 22.8,
+      "stripsCount": 2
+    }
+  ]
+}

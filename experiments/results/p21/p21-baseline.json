@@ -1,0 +1,753 @@
+{
+  "env": {
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+    "language": "en-US",
+    "platform": "Linux x86_64",
+    "hardwareConcurrency": 2,
+    "deviceMemory": null,
+    "devicePixelRatio": 1,
+    "screen": {
+      "width": 1600,
+      "height": 900
+    },
+    "canvas": {
+      "cssWidth": 1478,
+      "cssHeight": 773.75,
+      "pixelWidth": 1478,
+      "pixelHeight": 774,
+      "contextAttributes": {
+        "alpha": false,
+        "colorSpace": "srgb",
+        "colorType": "unorm8",
+        "desynchronized": true,
+        "toneMapping": {
+          "mode": "standard"
+        },
+        "willReadFrequently": false
+      }
+    },
+    "webgl": {
+      "vendor": "WebKit",
+      "renderer": "WebKit WebGL",
+      "unmaskedVendor": "Google Inc. (Google)",
+      "unmaskedRenderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    "webgpu": null,
+    "performanceMemory": {
+      "usedJSHeapSize": 1813250,
+      "totalJSHeapSize": 3251022,
+      "jsHeapSizeLimit": 4267704320
+    },
+    "observerTypes": [
+      "element",
+      "event",
+      "first-input",
+      "interaction-contentful-paint",
+      "largest-contentful-paint",
+      "layout-shift",
+      "long-animation-frame",
+      "longtask",
+      "mark",
+      "measure",
+      "navigation",
+      "paint",
+      "resource",
+      "soft-navigation",
+      "visibility-state"
+    ]
+  },
+  "refresh": {
+    "refreshMs": 16.699999999999932,
+    "estimatedHz": 59.88023952095833,
+    "sampleCount": 44,
+    "p50": 16.699999999999932,
+    "min": 16.59999999999991,
+    "max": 16.800000000000068
+  },
+  "bugRepro": {
+    "darkAt2x_C": 31888,
+    "darkAt1x_C": 0,
+    "darkAt1x_A": 7949,
+    "diffPixels_C_vs_A_at1x": 8122
+  },
+  "runs": [
+    {
+      "id": "write-dense-5000",
+      "strategy": "A",
+      "durationMs": 6183.1,
+      "frames": 32,
+      "p50": 200,
+      "p95": 216.64500000000012,
+      "maxMs": 216.69999999999982,
+      "drawP95": 24.839999999967404,
+      "longFrames": 31,
+      "longRatio": 0.96875,
+      "visStart": 5000,
+      "visEnd": 5012,
+      "restoreEvents": [],
+      "postRestoreFrames": [],
+      "strategyStats": {
+        "strategy": "A",
+        "frameCount": 36,
+        "cacheBytesEstimate": 0,
+        "fullRedrawFrames": 36
+      }
+    },
+    {
+      "id": "write-dense-5000",
+      "strategy": "B",
+      "durationMs": 6116.5,
+      "frames": 367,
+      "p50": 16.69999999999891,
+      "p95": 16.799999999999272,
+      "maxMs": 16.80000000000109,
+      "drawP95": 0.10000000009313226,
+      "longFrames": 0,
+      "longRatio": 0,
+      "visStart": 5000,
+      "visEnd": 5012,
+      "restoreEvents": [],
+      "postRestoreFrames": [],
+      "strategyStats": {
+        "strategy": "B",
+        "cacheBytesEstimate": 9151776,
+        "fullRebuilds": 1,
+        "panReuses": 0,
+        "previewFrames": 0,
+        "lowResPreviewFrames": 0,
+        "lastRestoreMs": 0,
+        "cacheValid": true
+      }
+    },
+    {
+      "id": "write-dense-5000",
+      "strategy": "C",
+      "durationMs": 6116.499999999998,
+      "frames": 367,
+      "p50": 16.69999999999891,
+      "p95": 16.700000000000728,
+      "maxMs": 16.80000000000291,
+      "drawP95": 0.19999999995343387,
+      "longFrames": 0,
+      "longRatio": 0,
+      "visStart": 5000,
+      "visEnd": 5012,
+      "restoreEvents": [],
+      "postRestoreFrames": [],
+      "strategyStats": {
+        "strategy": "C",
+        "cacheBytesEstimate": 8454272,
+        "tileCount": 8,
+        "levelCount": 1,
+        "currentLevelZoom": 1,
+        "tilesCreated": 8,
+        "evictions": 0,
+        "previewFrames": 0,
+        "lowResPreviewFrames": 0,
+        "fullRestores": 0,
+        "lastRestoreMs": 0,
+        "cacheOverCap": false
+      }
+    },
+    {
+      "id": "write-after-dense-5000",
+      "strategy": "A",
+      "durationMs": 4016.5,
+      "frames": 28,
+      "p50": 133.40000000000146,
+      "p95": 183.40000000000146,
+      "maxMs": 199.89999999999782,
+      "drawP95": 14.260000000009311,
+      "longFrames": 27,
+      "longRatio": 0.9642857142857143,
+      "visStart": 5000,
+      "visEnd": 3391,
+      "restoreEvents": [
+        {
+          "elapsed": 1533.2999999999993,
+          "ms": 0,
+          "rebuilt": false
+        }
+      ],
+      "postRestoreFrames": [],
+      "strategyStats": {
+        "strategy": "A",
+        "frameCount": 32,
+        "cacheBytesEstimate": 0,
+        "fullRedrawFrames": 32
+      }
+    },
+    {
+      "id": "write-after-dense-5000",
+      "strategy": "B",
+      "durationMs": 3883.0999999999985,
+      "frames": 227,
+      "p50": 16.700000000000728,
+      "p95": 16.700000000000728,
+      "maxMs": 116.59999999999854,
+      "drawP95": 0.10000000009313226,
+      "longFrames": 1,
+      "longRatio": 0.004405286343612335,
+      "visStart": 5000,
+      "visEnd": 3391,
+      "restoreEvents": [
+        {
+          "elapsed": 1500,
+          "ms": 9.300000000046566,
+          "rebuilt": true
+        }
+      ],
+      "postRestoreFrames": [],
+      "strategyStats": {
+        "strategy": "B",
+        "cacheBytesEstimate": 9151776,
+        "fullRebuilds": 2,
+        "panReuses": 0,
+        "previewFrames": 89,
+        "lowResPreviewFrames": 0,
+        "lastRestoreMs": 9.300000000046566,
+        "cacheValid": true
+      }
+    },
+    {
+      "id": "write-after-dense-5000",
+      "strategy": "C",
+      "durationMs": 3883.0999999999985,
+      "frames": 221,
+      "p50": 16.69999999999709,
+      "p95": 16.799999999999272,
+      "maxMs": 216.6999999999971,
+      "drawP95": 0.19999999995343387,
+      "longFrames": 1,
+      "longRatio": 0.004524886877828055,
+      "visStart": 5000,
+      "visEnd": 3391,
+      "restoreEvents": [
+        {
+          "elapsed": 1516.5,
+          "ms": 32.59999999997672,
+          "rebuilt": true
+        }
+      ],
+      "postRestoreFrames": [],
+      "strategyStats": {
+        "strategy": "C",
+        "cacheBytesEstimate": 16908544,
+        "tileCount": 16,
+        "levelCount": 2,
+        "currentLevelZoom": 1.5,
+        "tilesCreated": 16,
+        "evictions": 0,
+        "previewFrames": 83,
+        "lowResPreviewFrames": 0,
+        "fullRestores": 1,
+        "lastRestoreMs": 32.59999999997672,
+        "cacheOverCap": false
+      }
+    },
+    {
+      "id": "panzoom-broad-20000",
+      "strategy": "A",
+      "durationMs": 4016.5,
+      "frames": 66,
+      "p50": 50.099999999998545,
+      "p95": 100,
+      "maxMs": 133.3000000000029,
+      "drawP95": 10.610000000032587,
+      "longFrames": 65,
+      "longRatio": 0.9848484848484849,
+      "visStart": 2840,
+      "visEnd": 5179,
+      "restoreEvents": [
+        {
+          "elapsed": 4000,
+          "ms": 0,
+          "rebuilt": false,
+          "afterRun": true
+        }
+      ],
+      "postRestoreFrames": [],
+      "strategyStats": {
+        "strategy": "A",
+        "frameCount": 70,
+        "cacheBytesEstimate": 0,
+        "fullRedrawFrames": 70
+      }
+    },
+    {
+      "id": "panzoom-broad-20000",
+      "strategy": "B",
+      "durationMs": 4099.800000000003,
+      "frames": 112,
+      "p50": 33.299999999995634,
+      "p95": 83.34499999999898,
+      "maxMs": 116.60000000000582,
+      "drawP95": 10.019999999925492,
+      "longFrames": 58,
+      "longRatio": 0.5178571428571429,
+      "visStart": 2840,
+      "visEnd": 5555,
+      "restoreEvents": [
+        {
+          "elapsed": 4000,
+          "ms": 18.29999999993015,
+          "rebuilt": true,
+          "afterRun": true
+        }
+      ],
+      "postRestoreFrames": [
+        {
+          "dt": 266.6999999999971,
+          "drawMs": null
+        },
+        {
+          "dt": 16.69999999999709,
+          "drawMs": null
+        }
+      ],
+      "strategyStats": {
+        "strategy": "B",
+        "cacheBytesEstimate": 9151776,
+        "fullRebuilds": 2,
+        "panReuses": 1,
+        "previewFrames": 112,
+        "lowResPreviewFrames": 0,
+        "lastRestoreMs": 18.29999999993015,
+        "cacheValid": true
+      }
+    },
+    {
+      "id": "panzoom-broad-20000",
+      "strategy": "C",
+      "durationMs": 4016.5,
+      "frames": 107,
+      "p50": 33.30000000000291,
+      "p95": 83.40000000000146,
+      "maxMs": 100,
+      "drawP95": 9.529999999952269,
+      "longFrames": 59,
+      "longRatio": 0.5514018691588785,
+      "visStart": 2840,
+      "visEnd": 5179,
+      "restoreEvents": [
+        {
+          "elapsed": 4000,
+          "ms": 51.89999999990687,
+          "rebuilt": true,
+          "afterRun": true
+        }
+      ],
+      "postRestoreFrames": [
+        {
+          "dt": 400,
+          "drawMs": null
+        },
+        {
+          "dt": 99.89999999999418,
+          "drawMs": null
+        }
+      ],
+      "strategyStats": {
+        "strategy": "C",
+        "cacheBytesEstimate": 25362816,
+        "tileCount": 24,
+        "levelCount": 2,
+        "currentLevelZoom": 0.7168605059553271,
+        "tilesCreated": 24,
+        "evictions": 0,
+        "previewFrames": 107,
+        "lowResPreviewFrames": 0,
+        "fullRestores": 1,
+        "lastRestoreMs": 51.89999999990687,
+        "cacheOverCap": false
+      }
+    },
+    {
+      "id": "zoom-dense-20000",
+      "strategy": "A",
+      "durationMs": 4249.899999999994,
+      "frames": 8,
+      "p50": 541.5999999999985,
+      "p95": 766.5999999999985,
+      "maxMs": 766.5999999999985,
+      "drawP95": 58.27999999993481,
+      "longFrames": 8,
+      "longRatio": 1,
+      "visStart": 20000,
+      "visEnd": 13564,
+      "restoreEvents": [
+        {
+          "elapsed": 4000,
+          "ms": 0,
+          "rebuilt": false,
+          "afterRun": true
+        }
+      ],
+      "postRestoreFrames": [],
+      "strategyStats": {
+        "strategy": "A",
+        "frameCount": 12,
+        "cacheBytesEstimate": 0,
+        "fullRedrawFrames": 12
+      }
+    },
+    {
+      "id": "zoom-dense-20000",
+      "strategy": "B",
+      "durationMs": 4016.5,
+      "frames": 241,
+      "p50": 16.69999999999709,
+      "p95": 16.799999999995634,
+      "maxMs": 16.80000000000291,
+      "drawP95": 1.2000000000698492,
+      "longFrames": 0,
+      "longRatio": 0,
+      "visStart": 20000,
+      "visEnd": 13564,
+      "restoreEvents": [
+        {
+          "elapsed": 4000,
+          "ms": 38.59999999997672,
+          "rebuilt": true,
+          "afterRun": true
+        }
+      ],
+      "postRestoreFrames": [
+        {
+          "dt": 533.3000000000029,
+          "drawMs": null
+        },
+        {
+          "dt": 16.69999999999709,
+          "drawMs": null
+        }
+      ],
+      "strategyStats": {
+        "strategy": "B",
+        "cacheBytesEstimate": 9151776,
+        "fullRebuilds": 2,
+        "panReuses": 0,
+        "previewFrames": 241,
+        "lowResPreviewFrames": 0,
+        "lastRestoreMs": 38.59999999997672,
+        "cacheValid": true
+      }
+    },
+    {
+      "id": "zoom-dense-20000",
+      "strategy": "C",
+      "durationMs": 4016.5,
+      "frames": 241,
+      "p50": 16.69999999999709,
+      "p95": 16.70000000001164,
+      "maxMs": 16.80000000000291,
+      "drawP95": 1.2000000000698492,
+      "longFrames": 0,
+      "longRatio": 0,
+      "visStart": 20000,
+      "visEnd": 13564,
+      "restoreEvents": [
+        {
+          "elapsed": 4000,
+          "ms": 104,
+          "rebuilt": true,
+          "afterRun": true
+        }
+      ],
+      "postRestoreFrames": [
+        {
+          "dt": 766.6000000000058,
+          "drawMs": null
+        },
+        {
+          "dt": 16.69999999999709,
+          "drawMs": null
+        }
+      ],
+      "strategyStats": {
+        "strategy": "C",
+        "cacheBytesEstimate": 16908544,
+        "tileCount": 16,
+        "levelCount": 2,
+        "currentLevelZoom": 1.5000389892858177,
+        "tilesCreated": 16,
+        "evictions": 0,
+        "previewFrames": 241,
+        "lowResPreviewFrames": 0,
+        "fullRestores": 1,
+        "lastRestoreMs": 104,
+        "cacheOverCap": false
+      }
+    }
+  ],
+  "traces": [
+    {
+      "outName": "panzoom-20k-C",
+      "eventCount": 8833,
+      "runP95": 83.39999999999418,
+      "runMax": 100.10000000000582,
+      "restoreEvents": [
+        {
+          "elapsed": 2500,
+          "ms": 55.59999999997672,
+          "rebuilt": true,
+          "afterRun": true
+        }
+      ],
+      "postRestoreFrames": [
+        {
+          "dt": 433.40000000000873,
+          "drawMs": null
+        },
+        {
+          "dt": 100,
+          "drawMs": null
+        }
+      ],
+      "top": [
+        {
+          "name": "RunTask",
+          "count": 2004,
+          "totalMs": 3148.8,
+          "maxMs": 444.1
+        },
+        {
+          "name": "ProxyMain::BeginMainFrame",
+          "count": 76,
+          "totalMs": 642.7,
+          "maxMs": 339
+        },
+        {
+          "name": "FireAnimationFrame",
+          "count": 76,
+          "totalMs": 630.9,
+          "maxMs": 338.7
+        },
+        {
+          "name": "auto cc::Scheduler::FinishImplFrame()::(lambda)::operator()()::(lambda)::operator()(uint32_t) const",
+          "count": 190,
+          "totalMs": 5.1,
+          "maxMs": 0.2
+        },
+        {
+          "name": "auto cc::Scheduler::SendDidNotProduceFrame(const viz::BeginFrameArgs &, FrameSkippedReason)::(lambda)::operator()()::(lambda)::operator()(uint32_t) const",
+          "count": 235,
+          "totalMs": 5.1,
+          "maxMs": 0.6
+        },
+        {
+          "name": "TimerFire",
+          "count": 1,
+          "totalMs": 4.9,
+          "maxMs": 4.9
+        },
+        {
+          "name": "LayerTreeHostImpl::DidNotProduceFrame",
+          "count": 192,
+          "totalMs": 4.4,
+          "maxMs": 0.6
+        },
+        {
+          "name": "Scheduler::BeginImplFrame",
+          "count": 191,
+          "totalMs": 4.3,
+          "maxMs": 0.2
+        },
+        {
+          "name": "DidNotSubmitInLastFrame",
+          "count": 190,
+          "totalMs": 4.3,
+          "maxMs": 0.1
+        },
+        {
+          "name": "ProxyImpl::BeginMainFrameAbortedOnImplThread",
+          "count": 76,
+          "totalMs": 4.1,
+          "maxMs": 0.6
+        },
+        {
+          "name": "Commit",
+          "count": 76,
+          "totalMs": 3.9,
+          "maxMs": 0.2
+        },
+        {
+          "name": "LocalFrameView::ScheduleAnimation",
+          "count": 151,
+          "totalMs": 2.3,
+          "maxMs": 0.1
+        },
+        {
+          "name": "Scheduler::BeginFrame",
+          "count": 192,
+          "totalMs": 1.7,
+          "maxMs": 0.1
+        },
+        {
+          "name": "FunctionCall",
+          "count": 96,
+          "totalMs": 1.5,
+          "maxMs": 0.1
+        },
+        {
+          "name": "MainFrameAborted",
+          "count": 76,
+          "totalMs": 1.2,
+          "maxMs": 0.1
+        },
+        {
+          "name": "GpuChannelHost::VerifyFlush",
+          "count": 3,
+          "totalMs": 0.9,
+          "maxMs": 0.4
+        },
+        {
+          "name": "ClientSharedImage::Map",
+          "count": 70,
+          "totalMs": 0.9,
+          "maxMs": 0.1
+        },
+        {
+          "name": "Scheduler::ScheduleBeginImplFrameDeadline",
+          "count": 191,
+          "totalMs": 0.7,
+          "maxMs": 0
+        }
+      ]
+    },
+    {
+      "outName": "zoom-20k-C",
+      "eventCount": 13677,
+      "runP95": 16.70000000001164,
+      "runMax": 16.80000000000291,
+      "restoreEvents": [
+        {
+          "elapsed": 2500,
+          "ms": 104.5,
+          "rebuilt": true,
+          "afterRun": true
+        }
+      ],
+      "postRestoreFrames": [
+        {
+          "dt": 799.8999999999942,
+          "drawMs": null
+        },
+        {
+          "dt": 16.69999999999709,
+          "drawMs": null
+        }
+      ],
+      "top": [
+        {
+          "name": "RunTask",
+          "count": 2939,
+          "totalMs": 2427,
+          "maxMs": 817
+        },
+        {
+          "name": "ProxyMain::BeginMainFrame",
+          "count": 160,
+          "totalMs": 932.2,
+          "maxMs": 809.7
+        },
+        {
+          "name": "FireAnimationFrame",
+          "count": 160,
+          "totalMs": 909.5,
+          "maxMs": 809.2
+        },
+        {
+          "name": "Scheduler::BeginImplFrame",
+          "count": 208,
+          "totalMs": 8,
+          "maxMs": 0.1
+        },
+        {
+          "name": "Commit",
+          "count": 160,
+          "totalMs": 7.3,
+          "maxMs": 0.2
+        },
+        {
+          "name": "TimerFire",
+          "count": 1,
+          "totalMs": 6.8,
+          "maxMs": 6.8
+        },
+        {
+          "name": "ProxyImpl::BeginMainFrameAbortedOnImplThread",
+          "count": 160,
+          "totalMs": 4.7,
+          "maxMs": 0.3
+        },
+        {
+          "name": "auto cc::Scheduler::SendDidNotProduceFrame(const viz::BeginFrameArgs &, FrameSkippedReason)::(lambda)::operator()()::(lambda)::operator()(uint32_t) const",
+          "count": 445,
+          "totalMs": 4.6,
+          "maxMs": 0.3
+        },
+        {
+          "name": "LayerTreeHostImpl::DidNotProduceFrame",
+          "count": 209,
+          "totalMs": 3.9,
+          "maxMs": 0.3
+        },
+        {
+          "name": "LocalFrameView::ScheduleAnimation",
+          "count": 319,
+          "totalMs": 3.9,
+          "maxMs": 0.1
+        },
+        {
+          "name": "auto cc::Scheduler::FinishImplFrame()::(lambda)::operator()()::(lambda)::operator()(uint32_t) const",
+          "count": 207,
+          "totalMs": 3.1,
+          "maxMs": 0.3
+        },
+        {
+          "name": "Scheduler::BeginFrame",
+          "count": 209,
+          "totalMs": 2.8,
+          "maxMs": 0.1
+        },
+        {
+          "name": "DidNotSubmitInLastFrame",
+          "count": 207,
+          "totalMs": 2.1,
+          "maxMs": 0.3
+        },
+        {
+          "name": "MainFrameAborted",
+          "count": 160,
+          "totalMs": 2,
+          "maxMs": 0
+        },
+        {
+          "name": "ProxyImpl::ScheduledActionSendBeginMainFrame",
+          "count": 160,
+          "totalMs": 2,
+          "maxMs": 0
+        },
+        {
+          "name": "FunctionCall",
+          "count": 164,
+          "totalMs": 1.9,
+          "maxMs": 0.1
+        },
+        {
+          "name": "ClientSharedImage::Map",
+          "count": 154,
+          "totalMs": 1.3,
+          "maxMs": 0.1
+        },
+        {
+          "name": "PrePaint",
+          "count": 160,
+          "totalMs": 1.2,
+          "maxMs": 0
+        }
+      ]
+    }
+  ]
+}

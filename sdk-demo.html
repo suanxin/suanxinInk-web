@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>算心墨迹 Web · V1 SDK 接入演示（模拟 suanxin.xyz SPA）</title>
+  <link rel="icon" href="./assets/favicon.svg">
+  <link rel="stylesheet" href="./src/p3/styles.css">
+  <style>
+    body { background: #ffffff; }
+    .host-topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 12px 24px; background: #0f172a; color: #f8fafc;
+      position: sticky; top: 0; z-index: 5;
+    }
+    .host-topbar nav { display: flex; gap: 8px; flex-wrap: wrap; }
+    .host-nav-btn {
+      border: 1px solid #334155; background: #1e293b; color: #e2e8f0;
+      padding: 5px 10px; border-radius: 6px; font-size: 12px; cursor: pointer;
+    }
+    .host-nav-btn:hover { background: #2563eb; border-color: #3b82f6; color: #fff; }
+    #suanxin-host-root { padding: 20px 28px 96px; }
+  </style>
+</head>
+<body>
+  <!-- 模拟 suanxin.xyz SPA 业务根容器 -->
+  <div id="suanxin-host-root">
+    <div class="host-topbar">
+      <strong>suanxin.xyz（模拟教学 SPA）</strong>
+      <nav aria-label="模拟题目切换">
+        <button class="host-nav-btn" data-route="?problem=1001">P1001 线段树</button>
+        <button class="host-nav-btn" data-route="?problem=1002">P1002 最短路</button>
+        <button class="host-nav-btn" data-route="?problem=1001#hint">P1001#hint（锚点）</button>
+        <button class="host-nav-btn" data-route="?problem=1001&tab=code">P1001 参考代码</button>
+      </nav>
+    </div>
+    <div id="problem-view"></div>
+  </div>
+
+  <script type="module">
+    import { buildProblemArticleHtml } from "./src/p3/mock-content.js";
+    import { mountSuanxinInk } from "./src/sdk/index.js";
+
+    // 1. 模拟宿主网站自己的 SPA 渲染逻辑（与 SDK 完全解耦）
+    const viewEl = document.getElementById("problem-view");
+    function renderHostProblem() {
+      const params = new URLSearchParams(window.location.search);
+      viewEl.innerHTML = buildProblemArticleHtml(params.get("problem") || "1001", {
+        tab: params.get("tab") || "statement"
+      });
+    }
+    document.querySelectorAll("[data-route]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        window.history.pushState({}, "", `${window.location.pathname}${btn.dataset.route}`);
+        renderHostProblem();
+      });
+    });
+    window.addEventListener("popstate", renderHostProblem);
+    renderHostProblem();
+
+    // 2. 宿主网站接入 Suanxin Ink SDK（仅需 5 行代码）
+    window.__SUANXIN_INK__ = mountSuanxinInk({
+      contentRoot: document.getElementById("suanxin-host-root"),
+      defaultMode: "split",
+      lockedReadingWidth: 800
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>算心墨迹 Web · P3 实机硬件与网页批注验证台</title>
+  <link rel="icon" href="./assets/favicon.svg">
+  <link rel="stylesheet" href="./src/p3/styles.css">
+</head>
+<body>
+  <div class="p3-app">
+    <header class="p3-header">
+      <h1>算心墨迹 Web · P3 实机硬件与网页批注验证台</h1>
+      <span id="p3-status" class="p3-status">正在初始化…</span>
+    </header>
+    <nav id="p3-tabs" class="p3-tabs" aria-label="P3 实验切换"></nav>
+    <main id="p3-stage" class="p3-stage"></main>
+  </div>
+  <script type="module">
+    import { initP3Lab } from "./src/p3/app.js";
+    initP3Lab();
+  </script>
+</body>
+</html>

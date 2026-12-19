@@ -1,0 +1,360 @@
+// SPDX-License-Identifier: Apache-2.0
+
+import {
+  DEFAULT_BAND_HEIGHT,
+  computeStrokeBBox,
+  getBandRect,
+  getStrokeBandRange,
+  hitTestStrokesBySegment,
+  renderStrokeToContext
+} from "./band-model.js";
+
+/**
+ * Segmented transparent DOM-positioned Canvas overlay.
+ * - Mounts inside a position:relative content container so scrolling is 100% browser-native.
+ * - Lazily allocates band canvases only when strokes intersect them, and releases empty bands.
+ * - Zero redraw on scroll events.
+ * - rAF-throttled live stroke rendering so high-rate 260Hz pens never over-draw between frames.
+ */
+export class SegmentedAnnotationLayer {
+  constructor(options) {
+    this.contentEl = options.contentEl;
+    this.scrollEl = options.scrollEl || null;
+    this.bandHeight = options.bandHeight || DEFAULT_BAND_HEIGHT;
+    this.showBandGuides = Boolean(options.showBandGuides);
+    this.blendMode = options.blendMode || "normal"; // "normal" | "multiply"
+    this.onStatsChange = options.onStatsChange || (() => {});
+
+    this.strokes = [];
+    this.bands = new Map(); // bandIndex -> { canvas, ctx, top, height, pixelWidth, pixelHeight, strokeIds: Set }
+    this.scrollRedrawCount = 0; // Should ALWAYS remain 0
+
+    this.overlayEl = document.createElement("div");
+    this.overlayEl.className = "p3-band-overlay";
+    this.overlayEl.style.position = "absolute";
+    this.overlayEl.style.left = "0";
+    this.overlayEl.style.top = "0";
+    this.overlayEl.style.width = "100%";
+    this.overlayEl.style.height = "100%";
+    this.overlayEl.style.pointerEvents = "none";
+    this.overlayEl.style.zIndex = "10";
+
+    this.guidesEl = document.createElement("div");
+    this.guidesEl.className = "p3-band-guides";
+    this.overlayEl.appendChild(this.guidesEl);
+
+    // Live stroke canvas: positioned dynamically around active stroke viewport to support seamless cross-band drawing
+    this.liveCanvas = document.createElement("canvas");
+    this.liveCanvas.className = "p3-live-canvas";
+    this.liveCanvas.style.position = "absolute";
+    this.liveCanvas.style.left = "0";
+    this.liveCanvas.style.top = "0";
+    this.liveCanvas.style.pointerEvents = "none";
+    this.liveCanvas.style.zIndex = "15";
+    this.liveCtx = this.liveCanvas.getContext("2d");
+    this.liveTop = 0;
+    this.liveHeight = 0;
+    this.pendingLiveStroke = null;
+    this.liveRaf = null;
+    this.overlayEl.appendChild(this.liveCanvas);
+
+    this.contentEl.style.position = "relative";
+    this.contentEl.appendChild(this.overlayEl);
+
+    this.applyBlendMode(this.blendMode);
+    this.syncGuides();
+  }
+
+  getPageMetrics() {
+    const width = Math.max(1, Math.ceil(this.contentEl.scrollWidth || this.contentEl.clientWidth));
+    const height = Math.max(1, Math.ceil(this.contentEl.scrollHeight || this.contentEl.clientHeight));
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    const totalBands = Math.max(1, Math.ceil(height / this.bandHeight));
+    return { width, height, dpr, totalBands };
+  }
+
+  applyBlendMode(mode) {
+    this.blendMode = mode === "multiply" ? "multiply" : "normal";
+    this.overlayEl.style.mixBlendMode = this.blendMode;
+  }
+
+  setShowBandGuides(show) {
+    this.showBandGuides = Boolean(show);
+    this.syncGuides();
+  }
+
+  setBandHeight(nextHeight) {
+    const h = Math.max(256, Number(nextHeight) || DEFAULT_BAND_HEIGHT);
+    if (h === this.bandHeight) return;
+    this.bandHeight = h;
+    this.rebuildAllBands();
+    this.syncGuides();
+  }
+
+  syncGuides() {
+    this.guidesEl.innerHTML = "";
+    if (!this.showBandGuides) return;
+    const { height, totalBands } = this.getPageMetrics();
+    for (let i = 0; i < totalBands; i++) {
+      const rect = getBandRect(i, this.bandHeight, height);
+      const line = document.createElement("div");
+      line.className = "p3-band-guide-line";
+      line.style.top = `${rect.top}px`;
+      line.style.height = `${rect.height}px`;
+      const label = document.createElement("span");
+      label.className = "p3-band-guide-label";
+      label.textContent = `Band #${i} (${rect.top}–${rect.top + rect.height}px)`;
+      line.appendChild(label);
+      this.guidesEl.appendChild(line);
+    }
+  }
+
+  ensureBand(bandIndex) {
+    const existing = this.bands.get(bandIndex);
+    if (existing) return existing;
+
+    const { width, height, dpr } = this.getPageMetrics();
+    const rect = getBandRect(bandIndex, this.bandHeight, height);
+    if (rect.height <= 0) return null;
+
+    const canvas = document.createElement("canvas");
+    canvas.className = "p3-band-canvas";
+    canvas.dataset.bandIndex = String(bandIndex);
+    canvas.style.position = "absolute";
+    canvas.style.left = "0";
+    canvas.style.top = `${rect.top}px`;
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${rect.height}px`;
+    canvas.style.pointerEvents = "none";
+
+    const pixelWidth = Math.max(1, Math.round(width * dpr));
+    const pixelHeight = Math.max(1, Math.round(rect.height * dpr));
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    this.overlayEl.insertBefore(canvas, this.liveCanvas);
+    const band = {
+      index: bandIndex,
+      canvas,
+      ctx,
+      top: rect.top,
+      height: rect.height,
+      width,
+      dpr,
+      pixelWidth,
+      pixelHeight,
+      strokeIds: new Set()
+    };
+    this.bands.set(bandIndex, band);
+    return band;
+  }
+
+  releaseBand(bandIndex) {
+    const band = this.bands.get(bandIndex);
+    if (!band) return;
+    band.canvas.width = 0;
+    band.canvas.height = 0;
+    band.canvas.remove();
+    this.bands.delete(bandIndex);
+  }
+
+  beginLiveStroke(stroke) {
+    this.pendingLiveStroke = stroke;
+    this.flushLiveStroke();
+  }
+
+  updateLiveStroke(stroke) {
+    if (!stroke || !stroke.points || stroke.points.length === 0) return;
+    this.pendingLiveStroke = stroke;
+    if (this.liveRaf) return;
+    this.liveRaf = requestAnimationFrame(() => {
+      this.liveRaf = null;
+      this.flushLiveStroke();
+    });
+  }
+
+  flushLiveStroke() {
+    const stroke = this.pendingLiveStroke;
+    if (!stroke || !stroke.points || stroke.points.length === 0) return;
+    const { width, height, dpr } = this.getPageMetrics();
+    const pad = Math.max(32, (stroke.width || 16) * 2);
+    const bbox = computeStrokeBBox(stroke.points, pad);
+    const top = Math.max(0, Math.floor(bbox.minY));
+    const bottom = Math.min(height, Math.ceil(bbox.maxY));
+    const liveH = Math.max(64, bottom - top);
+
+    const targetPW = Math.max(1, Math.round(width * dpr));
+    const targetPH = Math.max(1, Math.round(liveH * dpr));
+
+    this.liveCanvas.style.top = `${top}px`;
+    this.liveCanvas.style.width = `${width}px`;
+    this.liveCanvas.style.height = `${liveH}px`;
+    if (this.liveCanvas.width !== targetPW || this.liveCanvas.height !== targetPH) {
+      this.liveCanvas.width = targetPW;
+      this.liveCanvas.height = targetPH;
+    }
+    this.liveTop = top;
+    this.liveHeight = liveH;
+
+    this.liveCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.liveCtx.clearRect(0, 0, width, liveH);
+    renderStrokeToContext(this.liveCtx, stroke, { offsetY: top });
+  }
+
+  clearLiveStroke() {
+    this.pendingLiveStroke = null;
+    if (this.liveRaf) {
+      cancelAnimationFrame(this.liveRaf);
+      this.liveRaf = null;
+    }
+    if (this.liveCanvas.width > 0 && this.liveCanvas.height > 0) {
+      this.liveCtx.setTransform(1, 0, 0, 1, 0, 0);
+      this.liveCtx.clearRect(0, 0, this.liveCanvas.width, this.liveCanvas.height);
+    }
+  }
+
+  commitStroke(stroke) {
+    if (!stroke || !stroke.points || stroke.points.length === 0) return;
+    const pad = (stroke.width || 4) * 0.6 + 2;
+    if (!stroke.bbox) {
+      stroke.bbox = computeStrokeBBox(stroke.points, pad);
+    }
+    const { totalBands } = this.getPageMetrics();
+    const range = getStrokeBandRange(stroke.bbox, this.bandHeight, totalBands);
+    this.strokes.push(stroke);
+
+    for (const bandIndex of range.indices) {
+      const band = this.ensureBand(bandIndex);
+      if (!band) continue;
+      band.strokeIds.add(stroke.id);
+      renderStrokeToContext(band.ctx, stroke, { offsetY: band.top });
+    }
+
+    this.clearLiveStroke();
+    this.emitStats();
+  }
+
+  eraseBySegment(x1, y1, x2, y2, eraserRadius = 12) {
+    const hitIds = hitTestStrokesBySegment(this.strokes, x1, y1, x2, y2, eraserRadius);
+    if (hitIds.length === 0) return [];
+    const hitSet = new Set(hitIds);
+    const affectedBands = new Set();
+    const { totalBands } = this.getPageMetrics();
+
+    const remaining = [];
+    for (const stroke of this.strokes) {
+      if (hitSet.has(stroke.id)) {
+        const range = getStrokeBandRange(stroke.bbox, this.bandHeight, totalBands);
+        for (const b of range.indices) affectedBands.add(b);
+      } else {
+        remaining.push(stroke);
+      }
+    }
+    this.strokes = remaining;
+
+    for (const bandIndex of affectedBands) {
+      this.redrawBand(bandIndex);
+    }
+    this.emitStats();
+    return hitIds;
+  }
+
+  redrawBand(bandIndex) {
+    const { totalBands } = this.getPageMetrics();
+    const intersecting = [];
+    for (const stroke of this.strokes) {
+      const range = getStrokeBandRange(stroke.bbox, this.bandHeight, totalBands);
+      if (bandIndex >= range.startBand && bandIndex <= range.endBand) {
+        intersecting.push(stroke);
+      }
+    }
+    if (intersecting.length === 0) {
+      this.releaseBand(bandIndex);
+      return;
+    }
+    const band = this.ensureBand(bandIndex);
+    if (!band) return;
+    band.ctx.setTransform(band.dpr, 0, 0, band.dpr, 0, 0);
+    band.ctx.clearRect(0, 0, band.width, band.height);
+    band.strokeIds.clear();
+    for (const stroke of intersecting) {
+      band.strokeIds.add(stroke.id);
+      renderStrokeToContext(band.ctx, stroke, { offsetY: band.top });
+    }
+  }
+
+  setStrokes(nextStrokes) {
+    this.strokes = (nextStrokes || []).map((s) => ({
+      ...s,
+      bbox: s.bbox || computeStrokeBBox(s.points, (s.width || 4) * 0.6 + 2)
+    }));
+    this.rebuildAllBands();
+  }
+
+  clearAll() {
+    this.strokes = [];
+    for (const idx of Array.from(this.bands.keys())) {
+      this.releaseBand(idx);
+    }
+    this.clearLiveStroke();
+    this.emitStats();
+  }
+
+  rebuildAllBands() {
+    for (const idx of Array.from(this.bands.keys())) {
+      this.releaseBand(idx);
+    }
+    const { totalBands } = this.getPageMetrics();
+    for (const stroke of this.strokes) {
+      const range = getStrokeBandRange(stroke.bbox, this.bandHeight, totalBands);
+      for (const bandIndex of range.indices) {
+        const band = this.ensureBand(bandIndex);
+        if (!band) continue;
+        band.strokeIds.add(stroke.id);
+        renderStrokeToContext(band.ctx, stroke, { offsetY: band.top });
+      }
+    }
+    this.emitStats();
+  }
+
+  getStats() {
+    const { width, height, dpr, totalBands } = this.getPageMetrics();
+    let allocatedPixels = 0;
+    const activeBandIndices = [];
+    for (const [idx, band] of this.bands.entries()) {
+      allocatedPixels += band.pixelWidth * band.pixelHeight;
+      activeBandIndices.push(idx);
+    }
+    activeBandIndices.sort((a, b) => a - b);
+    const estimatedVramMB = (allocatedPixels * 4) / (1024 * 1024);
+    const fullPagePixels = Math.round(width * dpr) * Math.round(height * dpr);
+    const fullPageVramMB = (fullPagePixels * 4) / (1024 * 1024);
+
+    return {
+      pageWidth: width,
+      pageHeight: height,
+      dpr,
+      bandHeight: this.bandHeight,
+      totalBands,
+      activeBands: this.bands.size,
+      activeBandIndices,
+      strokeCount: this.strokes.length,
+      allocatedPixels,
+      estimatedVramMB: Number(estimatedVramMB.toFixed(2)),
+      fullPageVramMB: Number(fullPageVramMB.toFixed(2)),
+      scrollRedrawCount: this.scrollRedrawCount
+    };
+  }
+
+  emitStats() {
+    this.onStatsChange(this.getStats());
+  }
+
+  destroy() {
+    this.clearAll();
+    this.overlayEl.remove();
+  }
+}
