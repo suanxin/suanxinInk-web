@@ -37,7 +37,9 @@ Windows 下也可直接双击根目录的 `start.cmd`。
 
 ---
 
-## Web SDK 接入指南（`suanxin.xyz`）
+## Web SDK 接入指南（`suanxin.xyz` 与开源接入）
+
+> 完整对接文档（含 React / Vue / Next.js / 原生 HTML 模板、全部 API 契约、自定义云端存储接口与避坑清单，**可直接交给 AI 编程助手阅读并自动对接**）：[**`docs/SDK-INTEGRATION-GUIDE.md`**](docs/SDK-INTEGRATION-GUIDE.md)
 
 在宿主页面引入 `src/sdk/index.js` 并挂载到内容根节点即可（无需向 SDK 传题目 ID，自动按规范化 URL 绑定持久化）：
 
@@ -59,7 +61,7 @@ Windows 下也可直接双击根目录的 `start.cmd`。
 
 1. 同步核心引擎到扩展目录（或直接打包 ZIP）：
    ```bash
-   npm run build:ext      # 同步 13 个共享核心模块到 extension/shared/
+   npm run build:ext      # 同步 18 个共享核心模块到 extension/shared/
    npm run build:release  # 校验 Manifest V3 并生成 dist/suanxin-ink-extension-v0.1.0.zip
    ```
 2. 在 Chrome 地址栏打开 `chrome://extensions/`，开启右上角 **开发者模式**，点击 **加载已解压的扩展程序**，选择本项目中的 `extension/` 目录即可使用。
@@ -92,4 +94,6 @@ npm test
 - [P5 OBS 直播打磨、备份与性能 HUD](reports/P5-REPORT.md)
 - [P6 Chrome Manifest V3 扩展](reports/P6-REPORT.md)
 - [P7 几何、算法图元、画纸模板与倒计时](reports/P7-REPORT.md)
+- [桌面端元素全量复刻验收报告（G01–G12 / R01–R16）](reports/ELEMENT-REPLICATION-REPORT.md)
+- [Web SDK 完整接入文档（AI Agent / 开发者通用）](docs/SDK-INTEGRATION-GUIDE.md)
 - [总体产品规划文档](docs/PRODUCT-PLAN.md)
