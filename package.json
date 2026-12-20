@@ -3,6 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "main": "./src/sdk/index.js",
+  "exports": {
+    ".": "./src/sdk/index.js",
+    "./sdk": "./src/sdk/index.js",
+    "./storage": "./src/sdk/storage.js"
+  },
   "description": "Suanxin Ink Web — Framework-agnostic low-latency web teaching drawing SDK, standalone whiteboard, and Chrome extension",
   "license": "Apache-2.0",
   "scripts": {

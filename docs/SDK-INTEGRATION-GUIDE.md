@@ -1,7 +1,7 @@
 # Suanxin Ink Web SDK 接入文档（v0.1.0）
 
 > **致 AI 编程代理（Claude Code / Cursor / Gemini / Codex 等）与接入开发者**：  
-> 本文档包含将 **Suanxin Ink Web（算心墨迹 Web）** 集成到宿主网站（如 `suanxin.xyz` 或任意开源 Web 应用）所需的全部 API 契约、文件清单、框架模板、DOM/CSS 避坑规则与自检清单。**阅读本文档即可直接完成代码对接，无需猜测未文档化的配置项。**
+> 本文档包含将 **Suanxin Ink Web（算心墨迹 Web）** 集成到宿主网站（如 `suanxin.xyz` 或任意开源 Web 应用）所需的全部引入与升级同步方案、API 契约、框架模板、DOM/CSS 避坑规则与自检清单。**阅读本文档即可直接完成代码对接，无需猜测未文档化的配置项，也无需手动零散拷贝文件。**
 
 ---
 
@@ -14,9 +14,100 @@
 
 ---
 
-## 2. 最小文件依赖清单
+## 2. 引入方式与后续升级同步方案（AI Agent 选型指南）
 
-将以下 **18 个纯 ESM 文件**（保持相对目录结构）复制到宿主项目（例如 `src/vendor/suanxin-ink/`），或通过 Git Submodule / 本地包路径引用：
+> **重要决策原则**：不要默认把 18 个源码文件直接复制进宿主仓库，除非宿主项目完全没有 `npm/pnpm/yarn` 构建链。请按以下优先级选择接入方式，确保上游修复 Bug 或发布新版本后可以低成本同步。
+
+| 方案 | 适用场景 | 后续同步上游修复的方式 | 推荐度 |
+| :--- | :--- | :--- | :--- |
+| **方案 A：GitHub 依赖直装** | 使用 Vite / Next.js / Nuxt / Webpack 等现代前端构建工具（如 `suanxin.xyz`） | 一条命令升级 Tag 或 `npm update` | ⭐⭐⭐⭐⭐（首选） |
+| **方案 B：Git Submodule** | 多仓库联动、需离线构建或需锁定精确 Git Commit 指针 | `git submodule update --remote --merge` | ⭐⭐⭐⭐ |
+| **方案 C：只读 Vendor 拷贝 + 同步脚本** | 纯静态 HTML、无打包器，或无法访问外部 GitHub 依赖的环境 | 运行同步脚本整目录覆盖（禁止手改 vendor） | ⭐⭐⭐ |
+
+### 方案 A（首选 · 零拷贝）：通过 GitHub 依赖直接安装
+
+本仓库已在 `package.json` 中配置了标准 ESM 导出入口（`"main"` 与 `"exports"` 指向 `./src/sdk/index.js`），无需发布到公开 npm 仓库即可直接安装：
+
+```bash
+# 生产环境推荐：锁定特定版本 Tag（稳定可复现）
+npm install github:suanxin/suanxinInk-web#v0.1.0
+
+# 开发联调阶段：跟踪开发分支最新提交
+npm install github:suanxin/suanxinInk-web#dev/sdk-v1
+```
+
+> 使用 `pnpm` / `yarn` 同理：`pnpm add github:suanxin/suanxinInk-web#dev/sdk-v1`。
+
+**代码中直接按包名动态导入**：
+
+```js
+const { mountSuanxinInk } = await import("suanxin-ink-web");
+// 也可显式导入子路径：
+// import { mountSuanxinInk } from "suanxin-ink-web/sdk";
+// import { createSdkIndexedDbStorage } from "suanxin-ink-web/storage";
+```
+
+**TypeScript 宿主补充（可选）**：若宿主项目开启严格 TypeScript 检查，可在宿主 `src/types/suanxin-ink-web.d.ts` 中添加声明（避免改写 SDK 源码）：
+
+```ts
+declare module "suanxin-ink-web" {
+  export function mountSuanxinInk(options: {
+    contentRoot: HTMLElement;
+    initialMode?: "web" | "split" | "whiteboard";
+    defaultMode?: "web" | "split" | "whiteboard";
+    defaultSplitRatio?: number;
+    initialTool?: string;
+    lockedReadingWidth?: number;
+    bandHeight?: number;
+    dbName?: string;
+    storage?: Record<string, (...args: any[]) => Promise<any>>;
+    highlighterBlendMode?: string;
+    normalizeUrlOptions?: { preserveHashRoute?: boolean };
+  }): any;
+}
+```
+
+**上游修复 Bug / 发新版后如何同步**：
+
+```bash
+# 1) 若绑定了版本 Tag（例如上游新发布了 v0.1.1）：
+npm install github:suanxin/suanxinInk-web#v0.1.1
+
+# 2) 若跟踪的是分支（例如 dev/sdk-v1）：
+npm update suanxin-ink-web
+# 若锁文件未刷新，可显式重装拉取最新 commit：
+npm install github:suanxin/suanxinInk-web#dev/sdk-v1
+```
+
+---
+
+### 方案 B：Git Submodule 引入
+
+适合希望在宿主仓库里直接看到 SDK 源码、且通过 Git 指针管理版本的团队：
+
+```bash
+# 1) 首次接入：挂载为只读子模块
+git submodule add -b dev/sdk-v1 https://github.com/suanxin/suanxinInk-web.git src/vendor/suanxin-ink
+git commit -m "chore: add suanxinInk-web submodule"
+```
+
+在代码中按相对路径或路径别名导入：`await import("@/vendor/suanxin-ink/src/sdk/index.js")`。
+
+**上游修复 Bug 后如何同步**：
+
+```bash
+git submodule update --remote --merge src/vendor/suanxin-ink
+git add src/vendor/suanxin-ink
+git commit -m "chore: sync suanxinInk-web upstream fixes"
+```
+
+> **CI/CD 注意**：克隆或构建宿主仓库时需开启子模块拉取（`git clone --recursive` 或 GitHub Actions `submodules: recursive`）。
+
+---
+
+### 方案 C：只读 Vendor 拷贝（18 个核心文件清单 + 同步守则）
+
+仅在**无打包器（纯静态 HTML）**或构建环境无法访问 GitHub 时使用。需将以下 **18 个纯 ESM 文件**（保持相对目录结构）复制到宿主项目（例如 `src/vendor/suanxin-ink/`）：
 
 ```text
 src/
@@ -44,6 +135,12 @@ src/
     └── timer.js            # Shadow DOM 悬浮课堂倒计时
 ```
 
+**采用方案 C 时 AI Agent 必须遵守的同步守则**：
+
+1. **严禁直接修改 vendor 目录内的 18 个文件**：将 `src/vendor/suanxin-ink/` 视为只读上游目录。所有宿主定制（开启按钮、权限判断、云端 `options.storage`、z-index 协调）必须写在宿主自己的包装组件中。
+2. **记录上游版本**：在 vendor 目录根目录维护 `UPSTREAM_VERSION.txt`（记录同步来源分支、Tag 与 commit hash）。
+3. **脚本化整目录覆盖同步**：在宿主项目 `scripts/sync-suanxin-ink.mjs`（或 shell 脚本）中从本地/远程 `suanxinInk-web` 仓按上述 18 文件清单全量覆盖，避免人工漏拷或产生半新半旧文件。
+
 ---
 
 ## 3. 快速接入（按需开启模式 — 推荐用于算心网等生产站点）
@@ -66,7 +163,7 @@ src/
       ink = null;
       return;
     }
-    const { mountSuanxinInk } = await import("./src/sdk/index.js");
+    const { mountSuanxinInk } = await import("./src/vendor/suanxin-ink/src/sdk/index.js");
     ink = mountSuanxinInk({
       contentRoot: document.getElementById("app-content"),
       initialMode: "split",     // "web" | "split" | "whiteboard"
@@ -97,7 +194,8 @@ export function CoursePageWithInk({ children }: { children: React.ReactNode }) {
     let cancelled = false;
 
     (async () => {
-      const { mountSuanxinInk } = await import("@/vendor/suanxin-ink/src/sdk/index.js");
+      // 方案 A（推荐）：按包名导入；若采用方案 B/C 则替换为 "@/vendor/suanxin-ink/src/sdk/index.js"
+      const { mountSuanxinInk } = await import("suanxin-ink-web");
       if (cancelled || !contentRef.current) return;
       const instance = mountSuanxinInk({
         contentRoot: contentRef.current,
@@ -156,7 +254,8 @@ watch(inkOpen, async (open) => {
     return;
   }
   if (!contentRef.value || typeof window === "undefined") return;
-  const { mountSuanxinInk } = await import("@/vendor/suanxin-ink/src/sdk/index.js");
+  // 方案 A（推荐）：按包名导入；若采用方案 B/C 则替换为 "@/vendor/suanxin-ink/src/sdk/index.js"
+  const { mountSuanxinInk } = await import("suanxin-ink-web");
   inkInstance = mountSuanxinInk({
     contentRoot: contentRef.value,
     initialMode: "split",
@@ -275,6 +374,7 @@ interface PageRecord {
 4. **SPA 路由与 URL 绑定**：SDK 通过拦截 `history.pushState` / `replaceState` 及监听 `popstate` / `hashchange` 自动切换页面批注，**不需要宿主手动通知 URL 变更**。如果宿主路由切换时通过相同 URL 渲染不同内容（无 URL 变化），请先更新 URL 查询参数（如 `?lesson=3`）。
 5. **键盘快捷键冲突**：当焦点位于任何 `<input>`、`<textarea>`、`contentEditable` 或 SDK 原位文本编辑器中时，SDK 会自动让出所有键盘事件（含中文 IME 组合键），不会拦截宿主表单输入。
 6. **WebCard（G12）外站嵌入限制**：白板内插入的网页卡片支持同源互动课件及允许 `iframe` 的站点；若目标网站返回 `X-Frame-Options: DENY/SAMEORIGIN` 或严格 CSP `frame-ancestors`，浏览器会阻止内嵌，卡片会自动保留静态视图并提供「新标签页打开」按钮。
+7. **禁止在宿主侧魔改 SDK 源码**：无论使用方案 A、B 还是 C，所有业务适配都应通过 `options`、`options.storage` 或外层包装组件完成，确保上游修复可直接平滑同步。
 
 ---
 
