@@ -20,7 +20,8 @@
     "p2:load": "node experiments/load-study.mjs",
     "p2:analyze": "node experiments/analyze-p2.mjs",
     "build:ext": "node scripts/build-extension.mjs",
-    "build:release": "node scripts/build-release.mjs"
+    "build:release": "node scripts/build-release.mjs",
+    "build:pages": "node scripts/build-pages.mjs"
   },
   "engines": {
     "node": ">=18"
