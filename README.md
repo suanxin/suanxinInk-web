@@ -15,6 +15,7 @@ npm start
 ```
 
 启动后可访问：
+- **官方交互落地页 & 10 秒试玩（中英双语）**：`http://127.0.0.1:4173/landing.html`
 - **Web SDK 左右分屏演示**：`http://127.0.0.1:4173/sdk-demo.html`
 - **独立纯白板 Web App**：`http://127.0.0.1:4173/board.html`
 - **P1/P2/P3 性能与硬件实验台**：`/index.html`、`/p2.html`、`/p3.html`

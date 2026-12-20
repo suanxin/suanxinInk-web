@@ -1,0 +1,959 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>算心墨迹 Web · Suanxin Ink — 零依赖 Web 教学批注与算法白板 SDK</title>
+  <meta name="description" content="零依赖纯 ESM 的 Web 教学批注与算法白板 SDK：10 行代码为任意题库、文档站、网课页面加上网页跨分带批注、锁板无限白板与算法图元。">
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+  <style>
+    :root {
+      --bg: #fafaf9;
+      --surface: #ffffff;
+      --surface-soft: #f5f5f4;
+      --ink: #0f172a;
+      --ink-2: #334155;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --brand: #2563eb;
+      --brand-dark: #1d4ed8;
+      --accent: #dc2626;
+      --accent-soft: #fef2f2;
+      --brand-soft: #eff6ff;
+      --radius: 14px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 10px 30px -12px rgba(15, 23, 42, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    code, pre {
+      font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* Exit floating pill when live playground is active */
+    .playground-exit-bar {
+      position: fixed;
+      top: 12px;
+      right: 16px;
+      z-index: 2147483100;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px 6px 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      font-size: 13px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.28);
+      backdrop-filter: blur(8px);
+    }
+    .playground-exit-bar.is-open { display: flex; }
+    .playground-exit-bar .dot {
+      width: 8px; height: 8px; border-radius: 50%; background: #22c55e;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.28);
+    }
+    .playground-exit-bar button {
+      border: 0;
+      border-radius: 999px;
+      padding: 5px 12px;
+      background: #ef4444;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .playground-exit-bar button:hover { background: #dc2626; }
+
+    /* Wrapper handed to mountSuanxinInk */
+    #landing-content {
+      background: var(--bg);
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Top Nav */
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(250, 250, 249, 0.88);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      height: 62px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.01em;
+    }
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #0f172a, #1e3a8a);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .brand-ver {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--brand-soft);
+      color: var(--brand);
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 14px;
+      color: var(--ink-2);
+    }
+    .nav-links a:hover { color: var(--brand); }
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary {
+      background: var(--brand);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.28);
+    }
+    .btn-primary:hover { background: var(--brand-dark); }
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--ink);
+      border-color: var(--border);
+    }
+    .btn-secondary:hover { border-color: #94a3b8; background: #f8fafc; }
+    .btn-ghost {
+      background: transparent;
+      color: var(--ink-2);
+      padding: 7px 10px;
+      font-size: 13px;
+    }
+    .btn-ghost:hover { background: var(--surface-soft); color: var(--ink); }
+    .btn-lg { padding: 12px 22px; font-size: 15px; }
+
+    /* Hero */
+    .hero {
+      padding: 64px 0 44px;
+      text-align: center;
+    }
+    .hero-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--ink-2);
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 20px;
+    }
+    .hero-pill strong { color: var(--accent); }
+    .hero h1 {
+      margin: 0 auto 16px;
+      max-width: 780px;
+      font-size: clamp(30px, 4.6vw, 48px);
+      line-height: 1.16;
+      letter-spacing: -0.025em;
+    }
+    .hero h1 .hl {
+      color: var(--brand);
+      background: linear-gradient(180deg, transparent 62%, rgba(37, 99, 235, 0.14) 62%);
+    }
+    .hero-sub {
+      margin: 0 auto 28px;
+      max-width: 660px;
+      font-size: 16px;
+      color: var(--muted);
+    }
+    .hero-cta {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    .metrics-strip {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px 22px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .metrics-strip span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .metrics-strip b { color: var(--ink); font-weight: 600; }
+
+    /* Sections */
+    section { padding: 36px 0; }
+    .section-head {
+      margin-bottom: 22px;
+    }
+    .section-head h2 {
+      margin: 0 0 6px;
+      font-size: 24px;
+      letter-spacing: -0.02em;
+    }
+    .section-head p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    /* Interactive Problem Sandbox Card */
+    .playground-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 0.65fr;
+      gap: 18px;
+      align-items: start;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+    }
+    .problem-card { overflow: hidden; }
+    .problem-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 16px;
+      background: #0f172a;
+      color: #f8fafc;
+    }
+    .problem-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #cbd5e1;
+      padding: 5px 11px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.is-active {
+      background: var(--brand);
+      border-color: #60a5fa;
+      color: #fff;
+    }
+    .problem-body {
+      padding: 20px 22px 24px;
+      font-size: 14.5px;
+    }
+    .problem-body h3 { margin: 0 0 8px; font-size: 19px; }
+    .problem-tags {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .tag {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--surface-soft);
+      color: var(--ink-2);
+      border: 1px solid var(--border);
+    }
+    .sample-box {
+      margin: 14px 0;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .sample-box pre { margin: 6px 0 0; overflow-x: auto; }
+
+    .challenge-card { padding: 18px 20px; }
+    .challenge-card h3 { margin: 0 0 10px; font-size: 16px; }
+    .challenge-list {
+      margin: 0 0 16px;
+      padding-left: 18px;
+      font-size: 13.5px;
+      color: var(--ink-2);
+    }
+    .challenge-list li { margin-bottom: 10px; }
+    .kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 5px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      color: var(--ink);
+    }
+
+    /* Feature Grid */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .feature-card {
+      padding: 20px;
+    }
+    .feature-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--brand-soft);
+      color: var(--brand);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 16px;
+      margin-bottom: 12px;
+    }
+    .feature-card h3 { margin: 0 0 6px; font-size: 16px; }
+    .feature-card p { margin: 0; font-size: 13.5px; color: var(--muted); }
+
+    /* Code Install Tabs */
+    .code-shell { overflow: hidden; }
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 14px;
+      background: #0f172a;
+      border-bottom: 1px solid #1e293b;
+    }
+    .code-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .copy-btn {
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #e2e8f0;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: #334155; }
+    .code-pre {
+      margin: 0;
+      padding: 18px 20px;
+      background: #0b1120;
+      color: #e2e8f0;
+      font-size: 13px;
+      line-height: 1.6;
+      overflow-x: auto;
+    }
+
+    /* AI Banner */
+    .ai-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding: 22px 24px;
+      background: linear-gradient(135deg, #eff6ff 0%, #ffffff 55%, #fef2f2 100%);
+      border: 1px solid #bfdbfe;
+      border-radius: var(--radius);
+    }
+    .ai-banner h3 { margin: 0 0 6px; font-size: 18px; }
+    .ai-banner p { margin: 0; font-size: 14px; color: var(--ink-2); max-width: 640px; }
+
+    /* Footer */
+    footer {
+      margin-top: 32px;
+      padding: 28px 0 44px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .footer-links { display: flex; gap: 16px; flex-wrap: wrap; }
+    .footer-links a:hover { color: var(--brand); }
+
+    @media (max-width: 860px) {
+      .playground-grid { grid-template-columns: 1fr; }
+      .features-grid { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Always above SDK shell when playground is mounted -->
+  <div class="playground-exit-bar" id="playground-exit-bar" role="status" aria-live="polite">
+    <span class="dot" aria-hidden="true"></span>
+    <span data-i18n="exitHint">分屏批注试玩中（可直接在左侧画图、右侧演草）</span>
+    <button type="button" id="exit-playground-btn" data-i18n="exitBtn">退出试玩 · 还原官网</button>
+  </div>
+
+  <!-- Host root handed to mountSuanxinInk on demand -->
+  <div id="landing-content">
+    <header class="nav">
+      <div class="container nav-inner">
+        <a class="brand" href="#top">
+          <span class="brand-mark" aria-hidden="true">墨</span>
+          <span data-i18n="brandName">算心墨迹 Web</span>
+          <span class="brand-ver">v0.1.0</span>
+        </a>
+        <nav class="nav-links" aria-label="主导航">
+          <a href="#playground" data-i18n="navTry">10 秒试玩</a>
+          <a href="#features" data-i18n="navFeatures">核心特性</a>
+          <a href="#quickstart" data-i18n="navStart">10 行接入</a>
+          <a href="./board.html" data-i18n="navBoard">独立白板</a>
+        </nav>
+        <div class="nav-actions">
+          <button type="button" class="btn btn-ghost" id="lang-toggle-btn">EN</button>
+          <a class="btn btn-secondary" href="https://github.com/suanxin/suanxinInk-web" target="_blank" rel="noopener">GitHub</a>
+          <button type="button" class="btn btn-primary" data-launch-playground data-i18n="navLaunch">开启分屏试玩</button>
+        </div>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div class="container">
+          <div class="hero-pill">
+            <strong>Apache-2.0</strong>
+            <span data-i18n="heroPill">专为算法教学、题库站与网课直播打造的 Web 批注白板引擎</span>
+          </div>
+          <h1 data-i18n-html="heroTitle">
+            10 行代码，让任意网页拥有<br><span class="hl">分屏批注与算法教学白板</span>
+          </h1>
+          <p class="hero-sub" data-i18n="heroSub">
+            零运行时依赖、纯原生 ES Module。左侧网页跨分带 1:1 紧贴批注，右侧无限白板支持锁板跨题推导、拖拽数组/矩阵原位填数、图论节点吸附连线与数位板低延迟书写。
+          </p>
+          <div class="hero-cta">
+            <button type="button" class="btn btn-primary btn-lg" data-launch-playground data-i18n="ctaTry">
+              立即在当前页开启分屏试玩
+            </button>
+            <a class="btn btn-secondary btn-lg" href="./board.html" data-i18n="ctaBoard">
+              打开独立纯白板
+            </a>
+            <a class="btn btn-secondary btn-lg" href="./docs/SDK-INTEGRATION-GUIDE.md" target="_blank" rel="noopener" data-i18n="ctaGuide">
+              AI 接入文档
+            </a>
+          </div>
+          <div class="metrics-strip">
+            <span><b data-i18n="m1">0 依赖</b> Pure ESM</span>
+            <span><b>Shadow DOM</b> <span data-i18n="m2">样式完全隔离</span></span>
+            <span><b>G01–G12</b> <span data-i18n="m3">完整算法图元</span></span>
+            <span><b>Windows Ink</b> <span data-i18n="m4">数位板防冲突守卫</span></span>
+            <span><b>54/54</b> <span data-i18n="m5">自动化测试通过</span></span>
+          </div>
+        </div>
+      </section>
+
+      <section id="playground">
+        <div class="container">
+          <div class="section-head">
+            <h2 data-i18n="pgTitle">10 秒交互式试玩：把本页直接变成你的教学讲台</h2>
+            <p data-i18n="pgSub">点击「开启分屏试玩」后，下面这道算法例题会无损进入左侧网页批注区，右侧展开无限白板；点击右上角退出按钮可随时无损还原。</p>
+          </div>
+
+          <div class="playground-grid">
+            <article class="card problem-card">
+              <div class="problem-bar">
+                <strong style="font-size: 13px;" data-i18n="demoBar">模拟题库 SPA（切换题目测试 URL 独立持久化 &amp; 锁板）</strong>
+                <div class="problem-tabs">
+                  <button type="button" class="tab-btn is-active" data-demo-id="binary-search">P1001 二分查找</button>
+                  <button type="button" class="tab-btn" data-demo-id="dijkstra">P1002 Dijkstra 最短路</button>
+                </div>
+              </div>
+              <div class="problem-body" id="demo-problem-body"></div>
+            </article>
+
+            <aside class="card challenge-card">
+              <h3 data-i18n="chTitle">推荐 4 步体验清单</h3>
+              <ol class="challenge-list" data-i18n-html="chSteps">
+                <li>点击下方按钮启动分屏，直接在左侧题面上按 <span class="kbd">P</span> 圈画条件，滚轮上下滚动看批注紧贴文字。</li>
+                <li>在右侧白板按 <span class="kbd">S</span> 拖出一个数组、按 <span class="kbd">G</span> 拖出矩阵，双击格子键盘录数。</li>
+                <li>按 <span class="kbd">N</span> 放置图论节点，用 <span class="kbd">A</span> 画箭头吸附节点，再按 <span class="kbd">V</span> 拖动节点看连线实时跟随。</li>
+                <li>点击底部工具栏「锁板」，切换左侧题目为 P1002，观察右侧板书保持锁定不切换。</li>
+              </ol>
+              <button type="button" class="btn btn-primary" style="width: 100%;" data-launch-playground data-i18n="chBtn">
+                启动当前页分屏试玩
+              </button>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <section id="features">
+        <div class="container">
+          <div class="section-head">
+            <h2 data-i18n="featTitle">为什么不是又一个普通白板？</h2>
+            <p data-i18n="featSub">现有白板工具（Excalidraw / tldraw）擅长独立画图，但缺少「网页批注 + 分屏讲题 + 算法图元」的教学闭环。</p>
+          </div>
+
+          <div class="features-grid">
+            <div class="card feature-card">
+              <div class="feature-icon">01</div>
+              <h3 data-i18n="f1t">网页跨分带 1:1 批注</h3>
+              <p data-i18n="f1d">1024px 纵向分带 Canvas 架构，支持长网页超低显存批注、锁宽防文字重排与跨分带几何框选，滚轮滚动零漂移。</p>
+            </div>
+            <div class="card feature-card">
+              <div class="feature-icon">02</div>
+              <h3 data-i18n="f2t">算法教学专属图元（G01–G12）</h3>
+              <p data-i18n="f2d">内置拖拽数组、矩阵原位录格、自增图论节点、步骤徽章、吸附箭头、300ms 停顿智能规整与互动网页卡片。</p>
+            </div>
+            <div class="card feature-card">
+              <div class="feature-icon">03</div>
+              <h3 data-i18n="f3t">URL 自动持久化 + 锁板跨题</h3>
+              <p data-i18n="f3d">自动拦截 SPA 路由按 URL 隔离 IndexedDB 存储，零业务耦合；可注入 7 方法 storage 适配器轻松对接云端 OSS/DB。</p>
+            </div>
+            <div class="card feature-card">
+              <div class="feature-icon">04</div>
+              <h3 data-i18n="f4t">数位板与 OBS 直播优化</h3>
+              <p data-i18n="f4d">针对 Windows Ink 数位板（GAOMON M6 实测）设计指针守卫，防侧键冲突与零压丢笔，内置轻量 OBS 性能 HUD。</p>
+            </div>
+            <div class="card feature-card">
+              <div class="feature-icon">05</div>
+              <h3 data-i18n="f5t">无损包裹 &amp; Shadow DOM 隔离</h3>
+              <p data-i18n="f5d">开启时原节点移入分屏，destroy() 时精确归还原 DOM 位置；悬浮工具栏与倒计时封装在 Shadow DOM，不撞 Tailwind 样式。</p>
+            </div>
+            <div class="card feature-card">
+              <div class="feature-icon">06</div>
+              <h3 data-i18n="f6t">三形态同一套内核</h3>
+              <p data-i18n="f6d">一套 18 模块纯 ESM 内核同时驱动 Web SDK、独立纯白板（board.html）与 Chrome Manifest V3 侧边栏插件。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="quickstart">
+        <div class="container">
+          <div class="section-head">
+            <h2 data-i18n="qsTitle">10 行代码接入，支持一键同步上游更新</h2>
+            <p data-i18n="qsSub">无需复制零散文件，直接通过 GitHub 依赖安装，上游修复 Bug 后一条命令即可升级。</p>
+          </div>
+
+          <div class="card code-shell">
+            <div class="code-head">
+              <div class="code-tabs">
+                <button type="button" class="tab-btn is-active" data-code-tab="install">Install &amp; Sync</button>
+                <button type="button" class="tab-btn" data-code-tab="react">React / Next.js</button>
+                <button type="button" class="tab-btn" data-code-tab="vue">Vue 3 / Nuxt 3</button>
+                <button type="button" class="tab-btn" data-code-tab="vanilla">原生 HTML</button>
+              </div>
+              <button type="button" class="copy-btn" id="copy-code-btn">复制代码</button>
+            </div>
+            <pre class="code-pre"><code id="code-block"></code></pre>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="container">
+          <div class="ai-banner">
+            <div>
+              <h3 data-i18n="aiTitle">AI-Native 接入：把集成文档直接交给 Cursor / Claude Code</h3>
+              <p data-i18n="aiDesc">我们专门编写了面向 AI 编程代理的《SDK-INTEGRATION-GUIDE.md》，涵盖包引入与升级方案、API 契约、云端存储接口与 6 项上线自检清单，AI 读完即可直接完成对接。</p>
+            </div>
+            <a class="btn btn-primary" href="./docs/SDK-INTEGRATION-GUIDE.md" target="_blank" rel="noopener" data-i18n="aiBtn">
+              阅读 AI 集成文档
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container footer-inner">
+        <div>Suanxin Ink Web（算心墨迹 Web）· Apache-2.0 License</div>
+        <div class="footer-links">
+          <a href="./sdk-demo.html">SPA 演示页</a>
+          <a href="./board.html">独立纯白板</a>
+          <a href="./docs/SDK-INTEGRATION-GUIDE.md" target="_blank" rel="noopener">AI 接入文档</a>
+          <a href="https://github.com/suanxin/suanxinInk-web" target="_blank" rel="noopener">GitHub</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module">
+    import { mountSuanxinInk } from "./src/sdk/index.js";
+
+    const PROBLEMS = {
+      "binary-search": {
+        zh: `
+          <h3>P1001 · 有序数组的首次出现位置（二分查找）</h3>
+          <div class="problem-tags">
+            <span class="tag">二分查找</span>
+            <span class="tag">时间复杂度 O(log n)</span>
+            <span class="tag">经典讲解例题</span>
+          </div>
+          <p>给定一个长度为 <code>n</code> 的<strong>非降序</strong>整数数组 <code>a[0..n-1]</code> 以及目标值 <code>target</code>，请找出 <code>target</code> 在数组中<strong>第一次</strong>出现的下标；若不存在，返回 <code>-1</code>。</p>
+          <div class="sample-box">
+            <strong>示例输入 / 输出：</strong>
+            <pre>a = [1, 2, 2, 2, 5, 8], target = 2
+输出：1  （注意：下标 1、2、3 均为 2，需继续收缩右边界 r = mid）</pre>
+          </div>
+          <p><strong>授课推导提示：</strong>请在左侧直接用 <span class="kbd">H</span> 荧光笔高亮「非降序」「第一次出现」，再到右侧白板按 <span class="kbd">S</span> 拖出 6 格数组，填入 <code>1, 2, 2, 2, 5, 8</code>，用箭头标出 <code>l</code>、<code>mid</code>、<code>r</code> 指针的收缩过程。</p>
+        `,
+        en: `
+          <h3>P1001 · First Occurrence in Sorted Array (Binary Search)</h3>
+          <div class="problem-tags">
+            <span class="tag">Binary Search</span>
+            <span class="tag">O(log n)</span>
+            <span class="tag">Teaching Sample</span>
+          </div>
+          <p>Given a <strong>non-decreasing</strong> integer array <code>a[0..n-1]</code> and a <code>target</code>, find the <strong>first</strong> index where <code>target</code> appears, or return <code>-1</code> if not found.</p>
+          <div class="sample-box">
+            <strong>Example:</strong>
+            <pre>a = [1, 2, 2, 2, 5, 8], target = 2
+Output: 1  (Keep shrinking right boundary r = mid when a[mid] >= target)</pre>
+          </div>
+          <p><strong>Try it live:</strong> Highlight "non-decreasing" on the left with <span class="kbd">H</span>, then press <span class="kbd">S</span> on the whiteboard to drag a 6-cell array and double-click cells to enter values.</p>
+        `
+      },
+      "dijkstra": {
+        zh: `
+          <h3>P1002 · 单源最短路径（Dijkstra 算法）</h3>
+          <div class="problem-tags">
+            <span class="tag">图论</span>
+            <span class="tag">贪心 + 优先队列</span>
+            <span class="tag">O((V+E) log V)</span>
+          </div>
+          <p>给定一个包含 <code>n</code> 个节点、<code>m</code> 条<strong>非负权</strong>有向边的图，求从源点 <code>1</code> 到其余各节点的最短路径长度。</p>
+          <div class="sample-box">
+            <strong>示例边集 (u -> v, w)：</strong>
+            <pre>1 -> 2 (w=2),  1 -> 3 (w=5)
+2 -> 3 (w=1),  2 -> 4 (w=6)
+3 -> 4 (w=2)   => dist = [0, 2, 3, 5]</pre>
+          </div>
+          <p><strong>授课推导提示：</strong>在右侧白板按 <span class="kbd">N</span> 依次点击放置节点 1–4，按 <span class="kbd">A</span> 用箭头吸附连接各节点；按 <span class="kbd">V</span> 拖动任意节点，连接线会自动重算边缘交点并实时跟随。</p>
+        `,
+        en: `
+          <h3>P1002 · Single-Source Shortest Path (Dijkstra)</h3>
+          <div class="problem-tags">
+            <span class="tag">Graph</span>
+            <span class="tag">Greedy + Heap</span>
+            <span class="tag">O((V+E) log V)</span>
+          </div>
+          <p>Given a directed graph with <code>n</code> nodes and <code>m</code> <strong>non-negative</strong> weighted edges, compute shortest path distances from source node <code>1</code>.</p>
+          <div class="sample-box">
+            <strong>Edges (u -> v, w):</strong>
+            <pre>1 -> 2 (w=2),  1 -> 3 (w=5)
+2 -> 3 (w=1),  2 -> 4 (w=6)
+3 -> 4 (w=2)   => dist = [0, 2, 3, 5]</pre>
+          </div>
+          <p><strong>Try it live:</strong> Press <span class="kbd">N</span> to stamp nodes 1–4 on the whiteboard, connect them with <span class="kbd">A</span> arrows, then switch to <span class="kbd">V</span> and drag any node to watch connectors stay attached.</p>
+        `
+      }
+    };
+
+    const CODE_SNIPPETS = {
+      install: `# 1. 零拷贝直接安装（支持自动升级同步）
+npm install github:suanxin/suanxinInk-web#dev/sdk-v1
+
+# 2. 上游修复 Bug 后，一键同步最新代码
+npm update suanxin-ink-web`,
+      react: `import { useEffect, useRef, useState } from "react";
+
+export function CourseWithInk({ children }) {
+  const contentRef = useRef(null);
+  const inkRef = useRef(null);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open || !contentRef.current) return;
+    let cancelled = false;
+    import("suanxin-ink-web").then(({ mountSuanxinInk }) => {
+      if (cancelled || !contentRef.current) return;
+      inkRef.current = mountSuanxinInk({
+        contentRoot: contentRef.current,
+        initialMode: "split",
+        lockedReadingWidth: 840
+      });
+    });
+    return () => { cancelled = true; inkRef.current?.destroy(); inkRef.current = null; };
+  }, [open]);
+
+  return (
+    <div>
+      <button onClick={() => setOpen((v) => !v)}>{open ? "退出批注" : "开启批注"}</button>
+      <div className="ink-host"><div ref={contentRef}>{children}</div></div>
+    </div>
+  );
+}`,
+      vue: `<script setup>
+import { ref, watch, onBeforeUnmount } from "vue";
+const contentRef = ref(null);
+const open = ref(false);
+let ink = null;
+
+watch(open, async (val) => {
+  if (!val) { ink?.destroy(); ink = null; return; }
+  const { mountSuanxinInk } = await import("suanxin-ink-web");
+  ink = mountSuanxinInk({ contentRoot: contentRef.value, initialMode: "split" });
+});
+onBeforeUnmount(() => ink?.destroy());
+<\/script>`,
+      vanilla: `<button id="toggle-ink">开启批注授课</button>
+<main id="app-content">你的网页正文</main>
+<script type="module">
+  let ink = null;
+  document.getElementById("toggle-ink").onclick = async () => {
+    if (ink) { ink.destroy(); ink = null; return; }
+    const { mountSuanxinInk } = await import("./src/sdk/index.js");
+    ink = mountSuanxinInk({
+      contentRoot: document.getElementById("app-content"),
+      initialMode: "split",
+      lockedReadingWidth: 800
+    });
+  };
+<\/script>`
+    };
+
+    const I18N = {
+      zh: {
+        brandName: "算心墨迹 Web",
+        navTry: "10 秒试玩",
+        navFeatures: "核心特性",
+        navStart: "10 行接入",
+        navBoard: "独立白板",
+        navLaunch: "开启分屏试玩",
+        heroPill: "专为算法教学、题库站与网课直播打造的 Web 批注白板引擎",
+        heroTitle: '10 行代码，让任意网页拥有<br><span class="hl">分屏批注与算法教学白板</span>',
+        heroSub: "零运行时依赖、纯原生 ES Module。左侧网页跨分带 1:1 紧贴批注，右侧无限白板支持锁板跨题推导、拖拽数组/矩阵原位填数、图论节点吸附连线与数位板低延迟书写。",
+        ctaTry: "立即在当前页开启分屏试玩",
+        ctaBoard: "打开独立纯白板",
+        ctaGuide: "AI 接入文档",
+        m1: "0 依赖", m2: "样式完全隔离", m3: "完整算法图元", m4: "数位板防冲突守卫", m5: "自动化测试通过",
+        pgTitle: "10 秒交互式试玩：把本页直接变成你的教学讲台",
+        pgSub: "点击「开启分屏试玩」后，下面这道算法例题会无损进入左侧网页批注区，右侧展开无限白板；点击右上角退出按钮可随时无损还原。",
+        demoBar: "模拟题库 SPA（切换题目测试 URL 独立持久化 & 锁板）",
+        chTitle: "推荐 4 步体验清单",
+        chSteps: `<li>点击下方按钮启动分屏，直接在左侧题面上按 <span class="kbd">P</span> 圈画条件，滚轮上下滚动看批注紧贴文字。</li>
+          <li>在右侧白板按 <span class="kbd">S</span> 拖出一个数组、按 <span class="kbd">G</span> 拖出矩阵，双击格子键盘录数。</li>
+          <li>按 <span class="kbd">N</span> 放置图论节点，用 <span class="kbd">A</span> 画箭头吸附节点，再按 <span class="kbd">V</span> 拖动节点看连线实时跟随。</li>
+          <li>点击底部工具栏「锁板」，切换左侧题目为 P1002，观察右侧板书保持锁定不切换。</li>`,
+        chBtn: "启动当前页分屏试玩",
+        featTitle: "为什么不是又一个普通白板？",
+        featSub: "现有白板工具（Excalidraw / tldraw）擅长独立画图，但缺少「网页批注 + 分屏讲题 + 算法图元」的教学闭环。",
+        f1t: "网页跨分带 1:1 批注", f1d: "1024px 纵向分带 Canvas 架构，支持长网页超低显存批注、锁宽防文字重排与跨分带几何框选，滚轮滚动零漂移。",
+        f2t: "算法教学专属图元（G01–G12）", f2d: "内置拖拽数组、矩阵原位录格、自增图论节点、步骤徽章、吸附箭头、300ms 停顿智能规整与互动网页卡片。",
+        f3t: "URL 自动持久化 + 锁板跨题", f3d: "自动拦截 SPA 路由按 URL 隔离 IndexedDB 存储，零业务耦合；可注入 7 方法 storage 适配器轻松对接云端 OSS/DB。",
+        f4t: "数位板与 OBS 直播优化", f4d: "针对 Windows Ink 数位板（GAOMON M6 实测）设计指针守卫，防侧键冲突与零压丢笔，内置轻量 OBS 性能 HUD。",
+        f5t: "无损包裹 & Shadow DOM 隔离", f5d: "开启时原节点移入分屏，destroy() 时精确归还原 DOM 位置；悬浮工具栏与倒计时封装在 Shadow DOM，不撞 Tailwind 样式。",
+        f6t: "三形态同一套内核", f6d: "一套 18 模块纯 ESM 内核同时驱动 Web SDK、独立纯白板（board.html）与 Chrome Manifest V3 侧边栏插件。",
+        qsTitle: "10 行代码接入，支持一键同步上游更新",
+        qsSub: "无需复制零散文件，直接通过 GitHub 依赖安装，上游修复 Bug 后一条命令即可升级。",
+        aiTitle: "AI-Native 接入：把集成文档直接交给 Cursor / Claude Code",
+        aiDesc: "我们专门编写了面向 AI 编程代理的《SDK-INTEGRATION-GUIDE.md》，涵盖包引入与升级方案、API 契约、云端存储接口与 6 项上线自检清单，AI 读完即可直接完成对接。",
+        aiBtn: "阅读 AI 集成文档",
+        exitHint: "分屏批注试玩中（可直接在左侧画图、右侧演草）",
+        exitBtn: "退出试玩 · 还原官网"
+      },
+      en: {
+        brandName: "Suanxin Ink Web",
+        navTry: "Live Demo",
+        navFeatures: "Features",
+        navStart: "Quick Start",
+        navBoard: "Whiteboard",
+        navLaunch: "Launch Split Demo",
+        heroPill: "Web Annotation & Algorithm Whiteboard SDK for Teaching & Live Streams",
+        heroTitle: 'Add <span class="hl">Split Web Annotation &amp; Algorithm Whiteboard</span> in 10 Lines',
+        heroSub: "Zero runtime dependencies, pure ES Modules. Annotate long web pages with 1:1 scroll lock on the left, teach on an infinite whiteboard with arrays, matrices, graph connectors, and board-lock on the right.",
+        ctaTry: "Launch Live Split Playground Here",
+        ctaBoard: "Standalone Whiteboard",
+        ctaGuide: "AI Integration Guide",
+        m1: "0 Deps", m2: "Style Isolated", m3: "Algorithm Primitives", m4: "Stylus Guard", m5: "Unit Tests Passing",
+        pgTitle: "10-Second Live Playground: Turn This Page Into a Teaching Stage",
+        pgSub: "Click Launch to wrap this page non-destructively into the left annotation pane with an infinite whiteboard on the right. Exit anytime to restore the DOM.",
+        demoBar: "Simulated SPA Problem Switcher (Test URL Persistence & Board Lock)",
+        chTitle: "4-Step Quick Try Checklist",
+        chSteps: `<li>Launch split mode, press <span class="kbd">P</span> to annotate the problem on the left, and scroll to verify zero drift.</li>
+          <li>On the whiteboard, press <span class="kbd">S</span> to drag an Array or <span class="kbd">G</span> for a Matrix, then double-click cells to type.</li>
+          <li>Press <span class="kbd">N</span> to place graph nodes, connect with <span class="kbd">A</span> arrows, then drag nodes with <span class="kbd">V</span> to see live snapping.</li>
+          <li>Click "Lock Board" on the toolbar and switch to P1002 — your right-side derivation stays locked.</li>`,
+        chBtn: "Launch Split Playground Now",
+        featTitle: "Why Another Whiteboard?",
+        featSub: "General whiteboards excel at standalone drawing, but lack the web-annotation + split-screen + algorithm-primitive loop.",
+        f1t: "1:1 Banded Web Annotation", f1d: "1024px vertical Canvas bands keep memory low on long pages, lock reading width to prevent reflow drift, and support cross-band shapes.",
+        f2t: "Algorithm Primitives (G01–G12)", f2d: "Drag-to-create arrays, inline-editable matrices, auto-numbered graph nodes, step badges, bound connectors, 300ms hold-to-shape, and web cards.",
+        f3t: "URL Persistence + Board Lock", f3d: "Zero business coupling via normalized URL IndexedDB keys, or plug in a 7-method storage adapter for cloud sync.",
+        f4t: "Stylus & OBS Live Ready", f4d: "Battle-tested Windows Ink pointer guard prevents side-button conflicts and zero-pressure drops, paired with a lightweight Perf HUD.",
+        f5t: "Non-Destructive + Shadow DOM", f5d: "Moves your DOM node intact and restores it on destroy(); floating toolbar & timer live in Shadow DOM with zero CSS collisions.",
+        f6t: "One Core, Three Form Factors", f6d: "The same 18 pure ESM modules power the Web SDK, standalone board.html, and Chrome Manifest V3 extension.",
+        qsTitle: "Integrate in 10 Lines, Sync Upstream in 1 Command",
+        qsSub: "Install directly via GitHub dependency with standard package exports — no manual file copying needed.",
+        aiTitle: "AI-Native Docs: Hand SDK-INTEGRATION-GUIDE.md Directly to Your Coding Agent",
+        aiDesc: "Structured specifically for Cursor, Claude Code, and Gemini agents with install/sync workflows, full API contracts, and a 6-point verification checklist.",
+        aiBtn: "Read AI Guide",
+        exitHint: "Live Split Playground Active (Draw on left, whiteboard on right)",
+        exitBtn: "Exit Playground"
+      }
+    };
+
+    let lang = "zh";
+    let activeDemo = new URLSearchParams(window.location.search).get("demo") === "dijkstra" ? "dijkstra" : "binary-search";
+    let activeCodeTab = "install";
+    let inkInstance = null;
+
+    const demoBody = document.getElementById("demo-problem-body");
+    const codeBlock = document.getElementById("code-block");
+    const exitBar = document.getElementById("playground-exit-bar");
+    const langBtn = document.getElementById("lang-toggle-btn");
+
+    function renderProblem() {
+      demoBody.innerHTML = PROBLEMS[activeDemo][lang];
+      document.querySelectorAll("[data-demo-id]").forEach((btn) => {
+        btn.classList.toggle("is-active", btn.dataset.demoId === activeDemo);
+      });
+    }
+
+    function renderCode() {
+      codeBlock.textContent = CODE_SNIPPETS[activeCodeTab];
+      document.querySelectorAll("[data-code-tab]").forEach((btn) => {
+        btn.classList.toggle("is-active", btn.dataset.codeTab === activeCodeTab);
+      });
+    }
+
+    function applyLang() {
+      const dict = I18N[lang];
+      document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+      langBtn.textContent = lang === "zh" ? "EN" : "中文";
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.dataset.i18n;
+        if (dict[key]) el.textContent = dict[key];
+      });
+      document.querySelectorAll("[data-i18n-html]").forEach((el) => {
+        const key = el.dataset.i18nHtml;
+        if (dict[key]) el.innerHTML = dict[key];
+      });
+      renderProblem();
+    }
+
+    document.querySelectorAll("[data-demo-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeDemo = btn.dataset.demoId;
+        window.history.pushState({}, "", `${window.location.pathname}?demo=${activeDemo}#playground`);
+        renderProblem();
+      });
+    });
+    window.addEventListener("popstate", () => {
+      activeDemo = new URLSearchParams(window.location.search).get("demo") === "dijkstra" ? "dijkstra" : "binary-search";
+      renderProblem();
+    });
+
+    document.querySelectorAll("[data-code-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeCodeTab = btn.dataset.codeTab;
+        renderCode();
+      });
+    });
+
+    document.getElementById("copy-code-btn").addEventListener("click", async (e) => {
+      try {
+        await navigator.clipboard.writeText(CODE_SNIPPETS[activeCodeTab]);
+        e.currentTarget.textContent = lang === "zh" ? "已复制 ✓" : "Copied ✓";
+        setTimeout(() => {
+          e.currentTarget.textContent = lang === "zh" ? "复制代码" : "Copy";
+        }, 1400);
+      } catch {}
+    });
+
+    langBtn.addEventListener("click", () => {
+      lang = lang === "zh" ? "en" : "zh";
+      applyLang();
+    });
+
+    async function launchPlayground() {
+      if (inkInstance) return;
+      const root = document.getElementById("landing-content");
+      inkInstance = mountSuanxinInk({
+        contentRoot: root,
+        initialMode: "split",
+        initialTool: "pen",
+        lockedReadingWidth: 840,
+        dbName: "suanxin_ink_landing_demo_v1"
+      });
+      exitBar.classList.add("is-open");
+      await inkInstance.readyPromise;
+    }
+
+    function exitPlayground() {
+      if (!inkInstance) return;
+      inkInstance.destroy();
+      inkInstance = null;
+      exitBar.classList.remove("is-open");
+    }
+
+    document.querySelectorAll("[data-launch-playground]").forEach((btn) => {
+      btn.addEventListener("click", launchPlayground);
+    });
+    document.getElementById("exit-playground-btn").addEventListener("click", exitPlayground);
+
+    renderCode();
+    applyLang();
+  </script>
+</body>
+</html>
