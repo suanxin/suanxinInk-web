@@ -170,7 +170,7 @@ export class ShadowToolbar {
           <button data-act="tool:highlighter" title="荧光笔 (H)">荧光</button>
           <button data-act="tool:eraser" title="整笔橡皮擦 (E)">橡皮</button>
           <button data-act="tool:laser" title="激光笔 (K)">激光</button>
-          <button data-act="tool:browse" title="浏览穿透 / 框选移动图元与图片 (V)">选择</button>
+          <button data-act="tool:browse" title="浏览穿透 / 框选移动图元与图片 (V，任意工具下按住 Alt+左键也可临时选中)">选择</button>
           <button data-act="toggleSubbar" title="展开几何图形、算法图元、智能图形、画纸与倒计时">图元▾</button>
           <div class="sep"></div>
           <div class="swatches" id="swatches"></div>

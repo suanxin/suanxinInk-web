@@ -1389,8 +1389,9 @@ export class InfiniteWhiteboard {
 
       if (e.button !== 0) return;
 
-      // 1. Browse / Select tool
-      if (toolCfg.tool === "browse") {
+      // 1. Browse / Select tool (or Alt+Left-Click temporary selection in any non-select tool without switching tool)
+      if (toolCfg.tool === "browse" || e.altKey) {
+        if (e.altKey) e.preventDefault();
         const page = this.getPageModel();
         // Check selection handles / line handles / connector handles first
         const ctrl = hitTestSelectionControl(this.selection, page, worldPt.x, worldPt.y, this.viewport.zoom);
