@@ -8,8 +8,8 @@
 <p align="center">
   <a href="./README.en.md"><strong>English README</strong></a> ·
   <a href="./docs/SDK-INTEGRATION-GUIDE.md"><strong>AI 接入文档</strong></a> ·
-  <a href="./landing.html"><strong>官方交互落地页</strong></a> ·
-  <a href="./board.html"><strong>独立纯白板</strong></a> ·
+  <a href="https://suanxinink-web.pages.dev/"><strong>在线试玩官网</strong></a> ·
+  <a href="https://suanxinink-web.pages.dev/board.html"><strong>在线纯白板</strong></a> ·
   <a href="./docs/RELEASE-NOTES-v0.1.0.md"><strong>v0.1.0 发布说明</strong></a>
 </p>
 

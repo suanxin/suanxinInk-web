@@ -8,8 +8,8 @@
 <p align="center">
   <a href="./README.md"><strong>中文文档</strong></a> ·
   <a href="./docs/SDK-INTEGRATION-GUIDE.md"><strong>AI Integration Guide</strong></a> ·
-  <a href="./landing.html"><strong>Live Playground</strong></a> ·
-  <a href="./board.html"><strong>Standalone Whiteboard</strong></a> ·
+  <a href="https://suanxinink-web.pages.dev/"><strong>Live Playground</strong></a> ·
+  <a href="https://suanxinink-web.pages.dev/board.html"><strong>Standalone Whiteboard</strong></a> ·
   <a href="./docs/RELEASE-NOTES-v0.1.0.md"><strong>v0.1.0 Release Notes</strong></a>
 </p>
 

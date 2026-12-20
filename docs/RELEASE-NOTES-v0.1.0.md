@@ -14,7 +14,7 @@
   - `package.json` 已提供标准 ESM `exports`（`.`、`./sdk`、`./storage`），支持通过 `npm install github:suanxin/suanxinInk-web#v0.1.0` 直接安装。
   - 新增 [`docs/SDK-INTEGRATION-GUIDE.md`](./SDK-INTEGRATION-GUIDE.md)，可直接交给 Cursor / Claude Code / Gemini 完成站点自动对接。
 - **官方交互落地页 & 10 秒在线试玩**：
-  - 新增中英双语 `landing.html` 与 `npm run build:pages` 构建脚本，支持一键部署至 Cloudflare Pages。
+  - 新增中英双语在线试玩官网（[https://suanxinink-web.pages.dev/](https://suanxinink-web.pages.dev/)）与独立纯白板（[board.html](https://suanxinink-web.pages.dev/board.html)），并提供 `npm run build:pages` 构建脚本。
 - **数位板与交互打磨**：
   - 修复文字工具（`T`）点击后焦点丢失及未聚焦编辑器导致 `V` 等快捷键无响应的问题。
   - Chrome 扩展侧边栏同步支持 `1`–`5` 换色、`[` / `]` 调笔宽与 `PageUp`/`PageDown` 翻页。
