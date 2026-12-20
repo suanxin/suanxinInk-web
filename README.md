@@ -1,100 +1,149 @@
 # Suanxin Ink Web（算心墨迹 Web）
 
-零运行时依赖、低延迟、框架无关的 Web 教学绘图与网页批注系统。面向 **Windows + Chrome + 数位板（Windows Ink 开启）+ OBS 直播授课** 深度优化，同时提供三种使用形态：
+<p align="center">
+  <strong>零依赖、低延迟、框架无关的 Web 教学批注与算法白板 SDK</strong><br>
+  10 行代码，为任意题库、文档站或在线课程加上「网页跨分带 1:1 批注 + 锁板无限白板 + 算法教学图元」
+</p>
 
-1. **Web SDK（`src/sdk/index.js`）**：面向自有教学网站（如 `suanxin.xyz`），10 行代码接入左右分屏（网页批注 + 独立无限白板）。
-2. **独立纯白板 Web App（`board.html`）**：无干扰全屏无限白板，适合纯板书授课与 OBS 单窗口推流（支持 `?deck=<名称>` 区分多套独立课件）。
-3. **Chrome Manifest V3 扩展（`extension/`）**：支持任意第三方网站（洛谷、Codeforces、AtCoder、Gemini 等含自定义滚动容器的 SPA 页面），左侧原生跟随网页批注 + 右侧 Chrome Side Panel 无限白板 + 框选截屏贴入白板。
+<p align="center">
+  <a href="./README.en.md"><strong>English README</strong></a> ·
+  <a href="./docs/SDK-INTEGRATION-GUIDE.md"><strong>AI 接入文档</strong></a> ·
+  <a href="./landing.html"><strong>官方交互落地页</strong></a> ·
+  <a href="./board.html"><strong>独立纯白板</strong></a> ·
+  <a href="./docs/RELEASE-NOTES-v0.1.0.md"><strong>v0.1.0 发布说明</strong></a>
+</p>
+
+<p align="center">
+  <img alt="License" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg">
+  <img alt="Dependencies" src="https://img.shields.io/badge/dependencies-0-brightgreen.svg">
+  <img alt="Module" src="https://img.shields.io/badge/ESM-Pure%20Native-informational.svg">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-54%2F54%20passing-success.svg">
+</p>
 
 ---
 
-## 快速启动
+## 为什么做算心墨迹 Web？
 
-```bash
-npm start
-```
+市面上优秀的通用白板（如 Excalidraw、tldraw）擅长独立画图，但在**讲算法题、读文档、做网课直播**时缺少关键闭环：无法在长网页上 1:1 紧贴文字批注，也缺少数组、矩阵、图论节点吸附连线等理科教学图元。
 
-启动后可访问：
-- **官方交互落地页 & 10 秒试玩（中英双语）**：`http://127.0.0.1:4173/landing.html`
-- **Web SDK 左右分屏演示**：`http://127.0.0.1:4173/sdk-demo.html`
-- **独立纯白板 Web App**：`http://127.0.0.1:4173/board.html`
-- **P1/P2/P3 性能与硬件实验台**：`/index.html`、`/p2.html`、`/p3.html`
+**Suanxin Ink Web** 使用一套 **18 模块纯 ESM 内核**，同时提供三种开箱即用的形态，并针对 **Windows + Chrome + 数位板（Windows Ink）+ OBS 直播** 进行了实机压测与防冲突优化：
 
-Windows 下也可直接双击根目录的 `start.cmd`。
+| 形态 | 入口 | 适用场景 |
+| :--- | :--- | :--- |
+| **Web SDK** | `import { mountSuanxinInk } from "suanxin-ink-web"` | 嵌入自有教学/题库/文档站（如 `suanxin.xyz`），10 行代码按需开启分屏批注与白板 |
+| **独立纯白板** | `board.html`（支持 `?deck=<课件名>`） | 无干扰全屏无限白板，适合纯板书授课与 OBS 单窗口推流 |
+| **Chrome 插件（MV3）** | `extension/` | 在任意第三方网站（洛谷、Codeforces、AtCoder、文档站等）左侧网页批注 + 右侧 Side Panel 无限白板 |
 
 ---
 
 ## 核心特性
 
-- **双层零延迟数位笔管线**：前景层实时绘制 + 历史层静态缓存（画笔采用平滑二次贝塞尔变宽轮廓填充），`pointerrawupdate` / `getCoalescedEvents` 高频采集，完整兼容 GAOMON M6（Windows Ink 开启）与侧键映射。
-- **网页原生滚动分段透明批注层**：按 `1024px` 纵向分段按需创建透明 Canvas，直接挂载于网页真实滚动容器（支持 `document`、SPA 内嵌容器及 `<infinite-scroller>` 等自定义 Web Component），滚轮滚动零重绘、1:1 原生跟随。
-- **独立无限白板**：支持多页切换、中键/右键/空格拖拽平移、滚轮缩放、URL 自动绑定与「锁板」跨页推导、`Ctrl+V` 粘贴系统截图（支持移动、等比缩放、**置底锁图 / 解锁底图**）。
-- **通用学科与算法教学进阶能力（P7）**：
-  - 手绘质感几何图元（直线、箭头、矩形、椭圆，按住 `Shift` 锁定角度/正方/正圆）与文字标注；
-  - 一键插入算法图元：**带下标数组（`+数组`）**、**4×5 DP 矩阵（`+矩阵`）**、**自动编号图节点（`+节点`）**；
-  - 5 套纸张背景模板：点阵纸、方格纸、横线纸、纯白纸、护眼黑板；
-  - Shadow DOM 悬浮课堂倒计时（1/3/5/10 分钟快捷预设）。
-- **数据安全与直播辅助**：IndexedDB 持久化、网页/白板独立撤销栈、一键导出高清 PNG、全量 JSON 备份与恢复、可吸边收起的 Shadow DOM 悬浮工具栏、轻量性能 HUD。
+- **网页跨分带 1:1 透明批注**：按 `1024px` 纵向分段按需创建透明 Canvas，直接挂载于真实滚动容器（兼容 `document` 与 SPA 内嵌滚动区），支持锁定阅读宽度防文字重排、跨分带几何框选，滚轮滚动零漂移。
+- **算法与理科教学专属图元（G01–G12）**：
+  - 拖拽创建**带下标数组（`S`）**与**可编辑矩阵（`G`）**，双击单元格键盘原位录数（含中文 IME 护栏）；
+  - **自动编号图论节点（`N`）**、步骤徽章与**边缘精确吸附箭头（`A`）**，拖动节点或克隆子图时连接线自动跟随并保持拓扑；
+  - 手绘停顿 **300ms 智能图形规整**（直线/矩形/菱形/椭圆）、临时激光笔自动消退、**G12 互动网页卡片**；
+  - 5 套纸张模板（点阵/方格/横线/纯白/护眼黑板）+ Shadow DOM 悬浮课堂倒计时。
+- **零业务耦合持久化 + 锁板跨题推导**：自动拦截 SPA 路由按规范化 URL 隔离 IndexedDB 存储；开启「锁板」后切换左侧题目，右侧白板保持锁定不切换；也可注入 7 方法 `options.storage` 适配器对接自有云端数据库与对象存储。
+- **数位板与 OBS 直播级手感**：前景实时层 + 历史缓存层双层渲染，`pointerrawupdate` / `getCoalescedEvents` 高频采集，内置 Windows Ink 指针守卫（GAOMON M6 实测，防侧键冲突与零压丢笔）与轻量 OBS 性能 HUD。
+- **无损 DOM 包裹 & Shadow DOM 隔离**：挂载时原节点无损移入左侧窗格，`destroy()` 时精确归还原位置；工具栏与控件全在 Shadow DOM 内，不与宿主 Tailwind / AntD / ElementUI 样式冲突。
 
 ---
 
-## Web SDK 接入指南（`suanxin.xyz` 与开源接入）
+## 快速开始
 
-> 完整对接文档（含 React / Vue / Next.js / 原生 HTML 模板、全部 API 契约、自定义云端存储接口与避坑清单，**可直接交给 AI 编程助手阅读并自动对接**）：[**`docs/SDK-INTEGRATION-GUIDE.md`**](docs/SDK-INTEGRATION-GUIDE.md)
+### 1. 本地预览与 10 秒试玩
 
-在宿主页面引入 `src/sdk/index.js` 并挂载到内容根节点即可（无需向 SDK 传题目 ID，自动按规范化 URL 绑定持久化）：
-
-```html
-<script type="module">
-  import { mountSuanxinInk } from "./src/sdk/index.js";
-
-  window.__SUANXIN_INK__ = mountSuanxinInk({
-    contentRoot: document.getElementById("app-content"),
-    initialMode: "split", // "web" | "split" | "whiteboard"
-    initialTool: "pen"
-  });
-</script>
+```bash
+git clone https://github.com/suanxin/suanxinInk-web.git
+cd suanxinInk-web
+npm start
 ```
 
+启动后访问：
+- **官方交互落地页 & 10 秒试玩（中英双语）**：`http://127.0.0.1:4173/landing.html`
+- **Web SDK 分屏 SPA 演示**：`http://127.0.0.1:4173/sdk-demo.html`
+- **独立纯白板 Web App**：`http://127.0.0.1:4173/board.html`
+- **P1 / P2 / P3 性能与硬件实验台**：`/index.html`、`/p2.html`、`/p3.html`
+
+> Windows 下也可直接双击根目录的 `start.cmd`。
+
+### 2. 在你的网站中接入 Web SDK（10 行代码）
+
+**推荐零拷贝安装（上游修复 Bug 后一条命令即可同步）：**
+
+```bash
+# 跟踪开发分支（或替换为具体 Tag，如 #v0.1.0）
+npm install github:suanxin/suanxinInk-web#dev/sdk-v1
+
+# 后续同步上游更新
+npm update suanxin-ink-web
+```
+
+```js
+import { mountSuanxinInk } from "suanxin-ink-web";
+
+const ink = mountSuanxinInk({
+  contentRoot: document.getElementById("app-content"),
+  initialMode: "split",      // "web" | "split" | "whiteboard"
+  initialTool: "pen",
+  lockedReadingWidth: 840
+});
+await ink.readyPromise;
+```
+
+> **AI-Native 极速对接**：把 [**`docs/SDK-INTEGRATION-GUIDE.md`**](docs/SDK-INTEGRATION-GUIDE.md) 直接交给 Cursor / Claude Code / Gemini，AI 即可按规范自动完成 React / Vue / Next.js / 原生 HTML 接入与云端存储适配。
+
 ---
 
-## Chrome 扩展安装与打包
-
-1. 同步核心引擎到扩展目录（或直接打包 ZIP）：
-   ```bash
-   npm run build:ext      # 同步 18 个共享核心模块到 extension/shared/
-   npm run build:release  # 校验 Manifest V3 并生成 dist/suanxin-ink-extension-v0.1.0.zip
-   ```
-2. 在 Chrome 地址栏打开 `chrome://extensions/`，开启右上角 **开发者模式**，点击 **加载已解压的扩展程序**，选择本项目中的 `extension/` 目录即可使用。
-
----
-
-## 常用快捷键
+## 常用快捷键（SDK 与 Chrome 插件通用）
 
 | 快捷键 | 功能 |
 | :--- | :--- |
-| `P` / `H` / `E` / `L` / `V` | 画笔 / 荧光笔 / 整笔橡皮 / 激光笔 / 浏览选图 |
-| `Shift` + 拖拽图形 | 锁定 45° 直线箭头 / 正方形 / 正圆 |
-| `Space` + 拖拽 或 鼠标右键拖拽 | 平移白板 / 滚动网页 |
-| `Ctrl+V` | 将剪贴板截图贴入白板 |
-| `Ctrl+Z` / `Ctrl+Y` | 撤销 / 重做（网页批注与白板独立栈） |
-| `Delete` / `Backspace` | 删除当前选中的图片或图形 |
+| `P` / `H` / `E` / `L` / `V` | 画笔 / 荧光笔 / 整笔橡皮 / 激光笔 / 选择与浏览穿透 |
+| `I` / `A` / `R` / `D` / `O` / `T` | 直线 / 箭头 / 矩形 / 菱形 / 椭圆 / 原位文字 |
+| `S` / `G` / `N` / `F` | 拖拽数组 / 拖拽矩阵 / 图论节点 / 切换 45° 排线填充 |
+| `1`–`5` / `[` `]` | 切换颜色（红/蓝/黑/绿/橙，选中图元实时改色） / 笔宽变细或变粗 |
+| `Ctrl+Z` / `Ctrl+Y` | 撤销 / 重做（网页层与白板层独立栈） |
+| `Ctrl+D` / `Ctrl+L` | 克隆选中项（保留连线拓扑） / 锁定或解锁选中项 |
+| `Ctrl+V` / `Delete` | 粘贴剪贴板截图到白板 / 删除未锁定选中项 |
+| `Space` + 拖拽 / 右键拖拽 | 平移白板 / 拖拽滚动网页 |
+| `PageUp` / `PageDown` / `Tab` | 上一页 / 下一页白板 / 收起或展开工具栏 |
 
 ---
 
-## 测试与阶段验收报告
+## Chrome 扩展安装与官网部署
+
+### Chrome Manifest V3 扩展
 
 ```bash
-npm test
+npm run build:ext      # 同步 18 个共享核心模块到 extension/shared/
+npm run build:release  # 校验 Manifest V3 并生成 dist/suanxin-ink-extension-v0.1.0.zip
 ```
 
-各阶段详细实验与验收记录见 `reports/`：
-- [P2 / P2.1 / P2.2 瓦片金字塔性能研究](reports/P2.2-REPORT.md)
-- [P3 实机硬件与分段网页批注验证](reports/P3-REPORT.md)
-- [P4 Web SDK MVP 与双层流畅笔迹](reports/P4-REPORT.md)
-- [P5 OBS 直播打磨、备份与性能 HUD](reports/P5-REPORT.md)
-- [P6 Chrome Manifest V3 扩展](reports/P6-REPORT.md)
-- [P7 几何、算法图元、画纸模板与倒计时](reports/P7-REPORT.md)
-- [桌面端元素全量复刻验收报告（G01–G12 / R01–R16）](reports/ELEMENT-REPLICATION-REPORT.md)
-- [Web SDK 完整接入文档（AI Agent / 开发者通用）](docs/SDK-INTEGRATION-GUIDE.md)
-- [总体产品规划文档](docs/PRODUCT-PLAN.md)
+在 Chrome 打开 `chrome://extensions/` → 开启 **开发者模式** → **加载已解压的扩展程序** → 选择 `extension/` 目录即可使用。
+
+### 一键部署官方落地页（推荐 Cloudflare Pages）
+
+在 Cloudflare Pages 关联本仓库，填入以下两项即可上线独立官网（含 10 秒试玩、独立白板与 AI 文档）：
+
+- **Build command**：`npm run build:pages`
+- **Build output directory**：`_site`
+
+---
+
+## 测试、样板间与文档
+
+```bash
+npm test   # 运行全部 54 项自动化单元测试
+```
+
+- **真实生产样板间**：**算心网（`suanxin.xyz`）**
+- **接入与同步指南（AI Agent 通用）**：[`docs/SDK-INTEGRATION-GUIDE.md`](docs/SDK-INTEGRATION-GUIDE.md)
+- **v0.1.0 发布说明**：[`docs/RELEASE-NOTES-v0.1.0.md`](docs/RELEASE-NOTES-v0.1.0.md)
+- **桌面端元素复刻验收报告（G01–G12 / R01–R16）**：[`reports/ELEMENT-REPLICATION-REPORT.md`](reports/ELEMENT-REPLICATION-REPORT.md)
+- **阶段工程报告**：[`P2.2`](reports/P2.2-REPORT.md) · [`P3`](reports/P3-REPORT.md) · [`P4`](reports/P4-REPORT.md) · [`P5`](reports/P5-REPORT.md) · [`P6`](reports/P6-REPORT.md) · [`P7`](reports/P7-REPORT.md)
+
+## License
+
+[Apache-2.0](./LICENSE)
