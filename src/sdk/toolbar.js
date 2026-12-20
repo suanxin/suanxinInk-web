@@ -127,7 +127,7 @@ export class ShadowToolbar {
         <div class="toast" id="toast"></div>
         <div class="subbar" id="subbar">
           <span class="sub-label">几何:</span>
-          <button data-act="tool:line" title="手绘直线 (I，Shift锁45°)">直线</button>
+          <button data-act="tool:line" title="手绘直线 (L，Shift锁45°)">直线</button>
           <button data-act="tool:arrow" title="手绘箭头 (A，可吸附节点)">箭头</button>
           <button data-act="tool:rect" title="手绘矩形 (R，Shift正方形)">矩形</button>
           <button data-act="tool:diamond" title="手绘菱形 (D，流程图判断框)">菱形</button>
@@ -145,7 +145,7 @@ export class ShadowToolbar {
           <div class="sep"></div>
           <span class="sub-label">墨迹:</span>
           <button data-act="toggleSmartShape" title="手绘停顿300ms自动规整为几何图形">智能图形</button>
-          <button data-act="toggleTempInk" title="临时讲解墨迹，1.8秒后自动淡出">临时笔</button>
+          <button data-act="toggleTempInk" title="临时讲解墨迹，1.8秒后自动淡出（画笔按住 Ctrl 也可临时落笔）">临时笔</button>
           <div class="sep"></div>
           <span class="sub-label">画纸:</span>
           <button data-act="paper:dot">点阵</button>
@@ -166,10 +166,10 @@ export class ShadowToolbar {
           <button data-act="swap" title="左右互换分屏">互换</button>
           <button data-act="lockBoard" title="切换网页 URL 时锁定白板不切换">锁板</button>
           <div class="sep"></div>
-          <button data-act="tool:pen" title="画笔 (P)">画笔</button>
+          <button data-act="tool:pen" title="画笔 (P，停顿自动规整，按住 Ctrl 为临时笔)">画笔</button>
           <button data-act="tool:highlighter" title="荧光笔 (H)">荧光</button>
           <button data-act="tool:eraser" title="整笔橡皮擦 (E)">橡皮</button>
-          <button data-act="tool:laser" title="激光笔 (L)">激光</button>
+          <button data-act="tool:laser" title="激光笔 (K)">激光</button>
           <button data-act="tool:browse" title="浏览穿透 / 框选移动图元与图片 (V)">选择</button>
           <button data-act="toggleSubbar" title="展开几何图形、算法图元、智能图形、画纸与倒计时">图元▾</button>
           <div class="sep"></div>

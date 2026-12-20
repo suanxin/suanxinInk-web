@@ -95,8 +95,8 @@ await ink.readyPromise;
 
 | Shortcut | Action |
 | :--- | :--- |
-| `P` / `H` / `E` / `L` / `V` | Pen / Highlighter / Whole-Stroke Eraser / Laser / Select & Browse |
-| `I` / `A` / `R` / `D` / `O` / `T` | Line / Arrow / Rectangle / Diamond / Ellipse / Inline Text |
+| `P` / `H` / `E` / `K` / `V` | Pen (hold `Ctrl` for temporary ink; pause 300ms for smart shape) / Highlighter / Whole-Stroke Eraser / Laser / Select & Browse |
+| `L` / `A` / `R` / `D` / `O` / `T` | Line / Arrow / Rectangle / Diamond / Ellipse / Inline Text |
 | `S` / `G` / `N` / `F` | Drag Array / Drag Matrix / Graph Node / Toggle 45° Hatch Fill |
 | `1`–`5` / `[` `]` | Switch color (live-recolors selection) / Decrease or increase stroke width |
 | `Ctrl+Z` / `Ctrl+Y` | Undo / Redo (independent web & whiteboard stacks) |

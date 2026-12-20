@@ -62,7 +62,7 @@ function shoelaceArea(pts) {
  * Returns a shape object (rect/diamond/ellipse/arrow/line) or null.
  */
 export function recognizeInkShape(points, opts = {}) {
-  if (!Array.isArray(points) || points.length < 10) return null;
+  if (!Array.isArray(points) || points.length < 3) return null;
   const color = opts.color || "#0f172a";
   const strokeWidth = opts.strokeWidth || 2.6;
   const fillHatch = Boolean(opts.fillHatch);
@@ -89,7 +89,7 @@ export function recognizeInkShape(points, opts = {}) {
   const m = Math.min(w, h);
 
   // Closed shape branch: Rectangle, Diamond, Ellipse
-  if (w >= 24 && h >= 24 && closeDist <= 0.45 * (w + h)) {
+  if (points.length >= 6 && w >= 24 && h >= 24 && closeDist <= 0.45 * (w + h)) {
     const area = shoelaceArea(points);
     const q = area / Math.max(1, w * h);
 
@@ -174,23 +174,25 @@ export function recognizeInkShape(points, opts = {}) {
   const totalArc = polylineLength(points);
   if (totalArc < 30) return null;
 
-  // 4. Single-stroke arrow: look for tip in 55%–93% cumulative arc length
+  // 4. Single-stroke arrow: look for tip in 50%–97% cumulative arc length
   let cum = 0;
   let tipIdx = -1;
   let maxDistFromStart = -1;
-  for (let i = 1; i < points.length; i++) {
-    cum += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
-    const frac = cum / totalArc;
-    if (frac >= 0.55 && frac <= 0.93) {
+  if (points.length >= 5) {
+    for (let i = 1; i < points.length; i++) {
+      cum += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+      const frac = cum / totalArc;
+      if (frac >= 0.50 && frac <= 0.97) {
       const d = Math.hypot(points[i].x - first.x, points[i].y - first.y);
-      if (d > maxDistFromStart) {
-        maxDistFromStart = d;
-        tipIdx = i;
+        if (d > maxDistFromStart) {
+          maxDistFromStart = d;
+          tipIdx = i;
+        }
       }
     }
   }
 
-  if (tipIdx > 2 && tipIdx < points.length - 1) {
+  if (tipIdx > 1 && tipIdx < points.length - 1) {
     const tip = points[tipIdx];
     const shaftChord = Math.hypot(tip.x - first.x, tip.y - first.y);
     const shaftArc = polylineLength(points, 0, tipIdx);

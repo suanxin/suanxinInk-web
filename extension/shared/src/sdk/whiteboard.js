@@ -1602,7 +1602,8 @@ export class InfiniteWhiteboard {
         width: toolCfg.width,
         alpha: toolCfg.tool === "highlighter" ? 0.36 : 1,
         points: [firstPt],
-        locked: false
+        locked: false,
+        isTempInk: Boolean(toolCfg.tempInk || (toolCfg.tool === "pen" && e.ctrlKey))
       };
       this.recognizedShapePreview = null;
       this.holdAnchor = { x: worldPt.x, y: worldPt.y, t: performance.now() };
@@ -1803,7 +1804,7 @@ export class InfiniteWhiteboard {
           this.holdAnchor = { x: worldPt.x, y: worldPt.y, t: performance.now() };
           this.recognizedShapePreview = null;
           this.clearHoldTimer();
-          if (this.activeStroke.points.length >= 10) {
+          if (this.activeStroke.points.length >= 3) {
             this.holdTimer = setTimeout(() => {
               if (!this.activeStroke) return;
               const rec = recognizeInkShape(this.activeStroke.points, {
@@ -1952,8 +1953,10 @@ export class InfiniteWhiteboard {
         this.holdAnchor = null;
 
         const toolCfg = this.getToolConfig();
+        const useTempInk = Boolean(toolCfg.tempInk || stroke.isTempInk || (stroke.tool === "pen" && e.ctrlKey));
+        delete stroke.isTempInk;
         if (recShape) {
-          if (toolCfg.tempInk) {
+          if (useTempInk) {
             this.tempInk.add("shape", recShape);
             this.scheduleTempInkLoop();
           } else {
@@ -1964,7 +1967,7 @@ export class InfiniteWhiteboard {
           }
         } else {
           stroke.bbox = computeStrokeBBox(stroke.points, (stroke.width || 4) + 2);
-          if (toolCfg.tempInk) {
+          if (useTempInk) {
             this.tempInk.add("stroke", stroke);
             this.scheduleTempInkLoop();
           } else {

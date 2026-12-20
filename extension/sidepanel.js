@@ -29,7 +29,7 @@ const state = {
   hlWidth: 22,
   eraserRadius: 14,
   fillHatch: false,
-  smartShape: false,
+  smartShape: true,
   tempInk: false,
   zoom: 1,
   paperTemplate: "dot"
@@ -111,7 +111,9 @@ function pushSharedState(onResult) {
       penWidth: state.penWidth,
       hlWidth: state.hlWidth,
       eraserRadius: state.eraserRadius,
-      fillHatch: state.fillHatch
+      fillHatch: state.fillHatch,
+      smartShape: state.smartShape,
+      tempInk: state.tempInk
     }
   }, (resp) => {
     if (onResult) onResult(resp);
@@ -272,12 +274,14 @@ async function handleAction(act) {
   if (act === "toggleSmartShape") {
     state.smartShape = !state.smartShape;
     showToast(state.smartShape ? "智能图形已开启（停顿300ms规整）" : "智能图形已关闭");
+    pushSharedState();
     syncUi();
     return;
   }
   if (act === "toggleTempInk") {
     state.tempInk = !state.tempInk;
     showToast(state.tempInk ? "临时笔已开启（1.8秒后淡出）" : "临时笔已关闭");
+    pushSharedState();
     syncUi();
     return;
   }
@@ -474,9 +478,9 @@ window.addEventListener("keydown", (e) => {
     if (k === "p") handleAction("tool:pen");
     else if (k === "h") handleAction("tool:highlighter");
     else if (k === "e") handleAction("tool:eraser");
-    else if (k === "l") handleAction("tool:laser");
+    else if (k === "k") handleAction("tool:laser");
     else if (k === "v") handleAction("tool:browse");
-    else if (k === "i") handleAction("tool:line");
+    else if (k === "l") handleAction("tool:line");
     else if (k === "a") handleAction("tool:arrow");
     else if (k === "r") handleAction("tool:rect");
     else if (k === "d") handleAction("tool:diamond");

@@ -9,6 +9,7 @@ import {
   renderStrokeToContext
 } from "./band-model.js";
 import { getShapeVisualBounds, hitTestSingleShape, renderShapeToContext } from "../sdk/shapes.js";
+import { TempInkManager } from "../sdk/ink-recognizer.js";
 
 /**
  * Segmented transparent DOM-positioned Canvas overlay.
@@ -60,6 +61,18 @@ export class SegmentedAnnotationLayer {
     this.pendingLiveShape = null;
     this.liveRaf = null;
     this.overlayEl.appendChild(this.liveCanvas);
+
+    this.tempCanvas = document.createElement("canvas");
+    this.tempCanvas.className = "p3-temp-canvas";
+    this.tempCanvas.style.position = "absolute";
+    this.tempCanvas.style.left = "0";
+    this.tempCanvas.style.top = "0";
+    this.tempCanvas.style.pointerEvents = "none";
+    this.tempCanvas.style.zIndex = "14";
+    this.tempCtx = this.tempCanvas.getContext("2d");
+    this.tempInk = new TempInkManager(1800, 400);
+    this.tempRaf = null;
+    this.overlayEl.appendChild(this.tempCanvas);
 
     this.contentEl.style.position = "relative";
     this.contentEl.appendChild(this.overlayEl);
@@ -259,6 +272,74 @@ export class SegmentedAnnotationLayer {
     }
     this.clearLiveStroke();
     this.emitStats();
+  }
+
+  addTempItem(kind, data) {
+    this.tempInk.add(kind, data);
+    this.scheduleTempInkLoop();
+  }
+
+  scheduleTempInkLoop() {
+    if (this.tempRaf) return;
+    const step = () => {
+      this.tempRaf = null;
+      this.flushTempInk();
+      if (this.tempInk.hasActive()) {
+        this.tempRaf = requestAnimationFrame(step);
+      }
+    };
+    this.tempRaf = requestAnimationFrame(step);
+  }
+
+  flushTempInk() {
+    const items = this.tempInk.getRenderList();
+    if (items.length === 0) {
+      if (this.tempCanvas.width > 0 && this.tempCanvas.height > 0) {
+        this.tempCtx.setTransform(1, 0, 0, 1, 0, 0);
+        this.tempCtx.clearRect(0, 0, this.tempCanvas.width, this.tempCanvas.height);
+      }
+      return;
+    }
+    const { width, height, dpr } = this.getPageMetrics();
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const it of items) {
+      if (it.kind === "stroke" && it.data?.points?.length) {
+        const b = computeStrokeBBox(it.data.points, Math.max(24, (it.data.width || 8) * 2));
+        if (b.minY < minY) minY = b.minY;
+        if (b.maxY > maxY) maxY = b.maxY;
+      } else if (it.kind === "shape" && it.data) {
+        const vb = getShapeVisualBounds(it.data);
+        if (vb.y - 24 < minY) minY = vb.y - 24;
+        if (vb.y + vb.height + 24 > maxY) maxY = vb.y + vb.height + 24;
+      }
+    }
+    if (!Number.isFinite(minY) || !Number.isFinite(maxY)) return;
+    const top = Math.max(0, Math.floor(minY));
+    const bottom = Math.min(height, Math.ceil(maxY));
+    const tempH = Math.max(64, bottom - top);
+    const targetPW = Math.max(1, Math.round(width * dpr));
+    const targetPH = Math.max(1, Math.round(tempH * dpr));
+    this.tempCanvas.style.top = `${top}px`;
+    this.tempCanvas.style.width = `${width}px`;
+    this.tempCanvas.style.height = `${tempH}px`;
+    if (this.tempCanvas.width !== targetPW || this.tempCanvas.height !== targetPH) {
+      this.tempCanvas.width = targetPW;
+      this.tempCanvas.height = targetPH;
+    }
+    this.tempCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.tempCtx.clearRect(0, 0, width, tempH);
+    for (const it of items) {
+      this.tempCtx.save();
+      this.tempCtx.globalAlpha = it.alpha;
+      if (it.kind === "stroke") {
+        renderStrokeToContext(this.tempCtx, it.data, { offsetY: top });
+      } else {
+        this.tempCtx.setTransform(dpr, 0, 0, dpr, 0, -top * dpr);
+        renderShapeToContext(this.tempCtx, it.data);
+      }
+      this.tempCtx.restore();
+    }
   }
 
   clearLiveStroke() {
@@ -472,6 +553,11 @@ export class SegmentedAnnotationLayer {
   }
 
   destroy() {
+    if (this.tempRaf) {
+      cancelAnimationFrame(this.tempRaf);
+      this.tempRaf = null;
+    }
+    this.tempInk.clear();
     this.clearAll();
     this.overlayEl.remove();
   }

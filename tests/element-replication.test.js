@@ -204,6 +204,24 @@ test("G01: hold-to-shape recognizer detects line, rect, diamond, ellipse, and Te
   assert.equal(recLine?.type, "line");
   assert.equal(recLine.y, recLine.y2);
 
+  // Fast mouse line with only 4 sampled points still recognizes cleanly
+  const fastLinePts = [
+    { x: 0, y: 100 },
+    { x: 40, y: 101 },
+    { x: 90, y: 99 },
+    { x: 140, y: 100 }
+  ];
+  const recFastLine = recognizeInkShape(fastLinePts, { color: "#dc2626", strokeWidth: 2.6 });
+  assert.equal(recFastLine?.type, "line");
+
+  // Long-shaft single-stroke arrow with compact arrowhead (>93% arc length tip)
+  const arrowPts = [
+    ...Array.from({ length: 16 }, (_, i) => ({ x: i * 20, y: 200 })),
+    { x: 288, y: 188 }
+  ];
+  const recArrow = recognizeInkShape(arrowPts, { color: "#dc2626", strokeWidth: 2.6 });
+  assert.equal(recArrow?.type, "arrow");
+
   const circlePts = Array.from({ length: 40 }, (_, i) => {
     const a = (i / 39) * Math.PI * 2;
     return { x: 200 + Math.cos(a) * 60, y: 200 + Math.sin(a) * 60 };

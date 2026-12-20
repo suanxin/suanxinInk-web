@@ -22,6 +22,7 @@ import {
 } from "./backup.js";
 import { ObsPerfHud } from "./perf-hud.js";
 import { ClassroomTimer } from "./timer.js";
+import { recognizeInkShape } from "./ink-recognizer.js";
 
 const WIDTH_PRESETS = [2.5, 4, 6.5];
 const WEB_SHAPE_TOOLS = new Set(["line", "arrow", "rect", "diamond", "ellipse"]);
@@ -54,7 +55,7 @@ export function mountSuanxinInk(options = {}) {
     hlWidth: 22,
     eraserRadius: 14,
     fillHatch: false,
-    smartShape: false,
+    smartShape: true,
     tempInk: false,
     lastActiveSurface: "web", // "web" | "whiteboard"
     zoom: 1,
@@ -266,9 +267,19 @@ export function mountSuanxinInk(options = {}) {
   const webGuard = new PointerStrokeGuard();
   let webActiveStroke = null;
   let webActiveShape = null;
+  let webHoldAnchor = null;
+  let webHoldTimer = null;
+  let webRecognizedShape = null;
   let webEraserPrev = null;
   let webEraserChanged = false;
   let webPanState = null;
+
+  function clearWebHoldTimer() {
+    if (webHoldTimer) {
+      clearTimeout(webHoldTimer);
+      webHoldTimer = null;
+    }
+  }
 
   function toWebPoint(e, pressure) {
     const rect = webStageEl.getBoundingClientRect();
@@ -348,8 +359,12 @@ export function mountSuanxinInk(options = {}) {
       color: cfg.color,
       width: cfg.width,
       alpha: cfg.tool === "highlighter" ? 0.36 : 1,
-      points: [pt]
+      points: [pt],
+      isTempInk: Boolean(cfg.tempInk || (cfg.tool === "pen" && e.ctrlKey))
     };
+    webRecognizedShape = null;
+    webHoldAnchor = { x: pt.x, y: pt.y, t: performance.now() };
+    clearWebHoldTimer();
     webLayer.beginLiveStroke(webActiveStroke);
   });
 
@@ -410,12 +425,41 @@ export function mountSuanxinInk(options = {}) {
     if (!webActiveStroke) return;
     const coalesced = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [e];
     const list = coalesced.length > 0 ? coalesced : [e];
+    let lastPt = null;
     for (const ce of list) {
       const p = webGuard.resolvePressure(ce.pressure, accepted.pointerType, false);
       webGuard.lastValidPressure = p;
-      webActiveStroke.points.push(toWebPoint(ce, p));
+      lastPt = toWebPoint(ce, p);
+      webActiveStroke.points.push(lastPt);
     }
-    webLayer.updateLiveStroke(webActiveStroke);
+
+    const cfg = getToolConfig();
+    if (webActiveStroke.tool === "pen" && cfg.smartShape && webHoldAnchor && lastPt) {
+      const moved = Math.hypot(lastPt.x - webHoldAnchor.x, lastPt.y - webHoldAnchor.y);
+      if (moved > 6) {
+        webHoldAnchor = { x: lastPt.x, y: lastPt.y, t: performance.now() };
+        webRecognizedShape = null;
+        clearWebHoldTimer();
+        if (webActiveStroke.points.length >= 3) {
+          webHoldTimer = setTimeout(() => {
+            if (!webActiveStroke) return;
+            const rec = recognizeInkShape(webActiveStroke.points, {
+              color: webActiveStroke.color,
+              strokeWidth: resolveGeometryStrokeWidth(webActiveStroke.width),
+              fillHatch: Boolean(cfg.fillHatch)
+            });
+            if (rec) {
+              webRecognizedShape = rec;
+              webLayer.updateLiveShape(rec);
+            }
+          }, 300);
+        }
+      }
+    }
+
+    if (!webRecognizedShape) {
+      webLayer.updateLiveStroke(webActiveStroke);
+    }
   });
 
   const handleWebEnd = (e, isCancel) => {
@@ -463,13 +507,35 @@ export function mountSuanxinInk(options = {}) {
     }
 
     if (webActiveStroke) {
+      clearWebHoldTimer();
       const stroke = webActiveStroke;
+      const recShape = webRecognizedShape;
       webActiveStroke = null;
-      if (!isCancel || stroke.points.length >= 2) {
-        webLayer.commitStroke(stroke);
-        store.commitWebChange(webLayer.strokes, webLayer.shapes);
-        store.persist();
-        syncToolbar();
+      webRecognizedShape = null;
+      webHoldAnchor = null;
+      const cfg = getToolConfig();
+      const useTempInk = Boolean(cfg.tempInk || stroke.isTempInk || (stroke.tool === "pen" && e.ctrlKey));
+      delete stroke.isTempInk;
+      if (!isCancel && recShape) {
+        if (useTempInk) {
+          webLayer.addTempItem("shape", recShape);
+          webLayer.clearLiveStroke();
+        } else {
+          webLayer.commitShape(recShape);
+          store.commitWebChange(webLayer.strokes, webLayer.shapes);
+          store.persist();
+          syncToolbar();
+        }
+      } else if (!isCancel || stroke.points.length >= 2) {
+        if (useTempInk) {
+          webLayer.addTempItem("stroke", stroke);
+          webLayer.clearLiveStroke();
+        } else {
+          webLayer.commitStroke(stroke);
+          store.commitWebChange(webLayer.strokes, webLayer.shapes);
+          store.persist();
+          syncToolbar();
+        }
       } else {
         webLayer.clearLiveStroke();
       }
@@ -896,9 +962,9 @@ export function mountSuanxinInk(options = {}) {
       if (k === "p") handleAction("tool:pen");
       else if (k === "h") handleAction("tool:highlighter");
       else if (k === "e") handleAction("tool:eraser");
-      else if (k === "l") handleAction("tool:laser");
+      else if (k === "k") handleAction("tool:laser");
       else if (k === "v") handleAction("tool:browse");
-      else if (k === "i") handleAction("tool:line");
+      else if (k === "l") handleAction("tool:line");
       else if (k === "a") handleAction("tool:arrow");
       else if (k === "r") handleAction("tool:rect");
       else if (k === "d") handleAction("tool:diamond");

@@ -11,6 +11,7 @@ import {
   createRectPrimitive,
   resolveGeometryStrokeWidth
 } from "./shared/src/sdk/shapes.js";
+import { recognizeInkShape } from "./shared/src/sdk/ink-recognizer.js";
 import { findPrimaryScrollContainer } from "./scroll-target.js";
 
 const WEB_SHAPE_TOOLS = new Set(["line", "arrow", "rect", "diamond", "ellipse"]);
@@ -36,7 +37,9 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
     penWidth: 4,
     hlWidth: 22,
     eraserRadius: 14,
-    fillHatch: false
+    fillHatch: false,
+    smartShape: true,
+    tempInk: false
   };
 
   let currentUrlKey = normalizeUrlKey(window.location.href);
@@ -52,7 +55,17 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
   const guard = new PointerStrokeGuard();
   let activeStroke = null;
   let activeShape = null;
+  let holdAnchor = null;
+  let holdTimer = null;
+  let recognizedShape = null;
   let eraserPrev = null;
+
+  function clearHoldTimer() {
+    if (holdTimer) {
+      clearTimeout(holdTimer);
+      holdTimer = null;
+    }
+  }
   let eraserChanged = false;
   let panState = null;
 
@@ -327,8 +340,12 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
         color: isHl ? state.hlColor : state.penColor,
         width: isHl ? state.hlWidth : state.penWidth,
         alpha: isHl ? 0.36 : 1,
-        points: [pt]
+        points: [pt],
+        isTempInk: Boolean(state.tempInk || (!isHl && e.ctrlKey))
       };
+      recognizedShape = null;
+      holdAnchor = { x: pt.x, y: pt.y, t: performance.now() };
+      clearHoldTimer();
       layer.beginLiveStroke(activeStroke);
     });
 
@@ -399,12 +416,40 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
       if (!activeStroke) return;
       const coalesced = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [e];
       const list = coalesced.length > 0 ? coalesced : [e];
+      let lastPt = null;
       for (const ce of list) {
         const p = guard.resolvePressure(ce.pressure, accepted.pointerType, false);
         guard.lastValidPressure = p;
-        activeStroke.points.push(toPagePoint(ce, p));
+        lastPt = toPagePoint(ce, p);
+        activeStroke.points.push(lastPt);
       }
-      layer.updateLiveStroke(activeStroke);
+
+      if (activeStroke.tool === "pen" && state.smartShape && holdAnchor && lastPt) {
+        const moved = Math.hypot(lastPt.x - holdAnchor.x, lastPt.y - holdAnchor.y);
+        if (moved > 6) {
+          holdAnchor = { x: lastPt.x, y: lastPt.y, t: performance.now() };
+          recognizedShape = null;
+          clearHoldTimer();
+          if (activeStroke.points.length >= 3) {
+            holdTimer = setTimeout(() => {
+              if (!activeStroke) return;
+              const rec = recognizeInkShape(activeStroke.points, {
+                color: activeStroke.color,
+                strokeWidth: resolveGeometryStrokeWidth(activeStroke.width),
+                fillHatch: Boolean(state.fillHatch)
+              });
+              if (rec) {
+                recognizedShape = rec;
+                layer.updateLiveShape(rec);
+              }
+            }, 300);
+          }
+        }
+      }
+
+      if (!recognizedShape) {
+        layer.updateLiveStroke(activeStroke);
+      }
     });
 
     const endHandler = async (e, isCancel) => {
@@ -448,12 +493,32 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
       }
 
       if (activeStroke) {
+        clearHoldTimer();
         const stroke = activeStroke;
+        const recShape = recognizedShape;
         activeStroke = null;
-        if (!isCancel || stroke.points.length >= 2) {
-          pushUndo(snapshotLayer());
-          layer.commitStroke(stroke);
-          await saveCurrentUrl();
+        recognizedShape = null;
+        holdAnchor = null;
+        const useTempInk = Boolean(state.tempInk || stroke.isTempInk || (stroke.tool === "pen" && e.ctrlKey));
+        delete stroke.isTempInk;
+        if (!isCancel && recShape) {
+          if (useTempInk) {
+            layer.addTempItem("shape", recShape);
+            layer.clearLiveStroke();
+          } else {
+            pushUndo(snapshotLayer());
+            layer.commitShape(recShape);
+            await saveCurrentUrl();
+          }
+        } else if (!isCancel || stroke.points.length >= 2) {
+          if (useTempInk) {
+            layer.addTempItem("stroke", stroke);
+            layer.clearLiveStroke();
+          } else {
+            pushUndo(snapshotLayer());
+            layer.commitStroke(stroke);
+            await saveCurrentUrl();
+          }
         } else {
           layer.clearLiveStroke();
         }
