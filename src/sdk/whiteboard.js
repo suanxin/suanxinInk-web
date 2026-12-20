@@ -1510,6 +1510,7 @@ export class InfiniteWhiteboard {
 
       // 2. Point-placement tools: Text, GraphNode, StepBadge, WebCard
       if (toolCfg.tool === "text") {
+        e.preventDefault();
         this.openTextEditorForNewText(worldPt.x, worldPt.y);
         return;
       }

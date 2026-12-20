@@ -242,6 +242,7 @@ async function handleAction(act) {
     return;
   }
   if (act.startsWith("tool:")) {
+    if (whiteboard.inlineEditor?.isOpen()) whiteboard.inlineEditor.commitAndClose();
     state.tool = act.slice(5);
     pushSharedState();
     syncUi();
@@ -416,7 +417,10 @@ importFileEl.addEventListener("change", async () => {
 
 // Keyboard shortcuts inside Side Panel (strictly guarded against inline editor & IME)
 window.addEventListener("keydown", (e) => {
-  if (whiteboard.inlineEditor?.isOpen()) return;
+  if (whiteboard.inlineEditor?.isFocused()) return;
+  if (whiteboard.inlineEditor?.isOpen()) {
+    whiteboard.inlineEditor.commitAndClose();
+  }
   const tag = (e.target?.tagName || "").toLowerCase();
   if (tag === "input" || tag === "textarea" || e.target?.isContentEditable) return;
 

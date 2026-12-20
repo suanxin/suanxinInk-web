@@ -65,6 +65,10 @@ export class InlineTextEditor {
     return Boolean(this.active && this.el);
   }
 
+  isFocused() {
+    return Boolean(this.isOpen() && typeof document !== "undefined" && document.activeElement === this.el);
+  }
+
   getActiveTarget() {
     if (!this.active) return null;
     return {
@@ -186,6 +190,14 @@ export class InlineTextEditor {
     el.focus();
     if (config.selectAll !== false && el.value.length > 0) {
       el.select();
+    }
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => {
+        if (this.el === el && document.activeElement !== el) {
+          el.focus();
+          if (config.selectAll !== false && el.value.length > 0) el.select();
+        }
+      });
     }
   }
 

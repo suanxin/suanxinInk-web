@@ -644,6 +644,7 @@ export function mountSuanxinInk(options = {}) {
       return;
     }
     if (act.startsWith("tool:")) {
+      if (whiteboard.inlineEditor?.isOpen()) whiteboard.inlineEditor.commitAndClose();
       state.tool = act.slice(5);
       applyLayout();
       return;
@@ -825,7 +826,10 @@ export function mountSuanxinInk(options = {}) {
 
   // --- 9. Keyboard Shortcuts & System Screenshot Ctrl+V Paste ---
   const onKeyDown = (e) => {
-    if (whiteboard.inlineEditor?.isOpen()) return;
+    if (whiteboard.inlineEditor?.isFocused()) return;
+  if (whiteboard.inlineEditor?.isOpen()) {
+    whiteboard.inlineEditor.commitAndClose();
+  }
     const tag = (e.target?.tagName || "").toLowerCase();
     if (tag === "input" || tag === "textarea" || e.target?.isContentEditable) return;
 
