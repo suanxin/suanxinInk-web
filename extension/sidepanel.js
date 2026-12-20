@@ -482,6 +482,18 @@ window.addEventListener("keydown", (e) => {
     else if (k === "g") handleAction("tool:matrix");
     else if (k === "n") handleAction("tool:graph-node");
     else if (k === "f") handleAction("toggleFillHatch");
+    else if (e.key === "PageUp") { e.preventDefault(); handleAction("pagePrev"); }
+    else if (e.key === "PageDown") { e.preventDefault(); handleAction("pageNext"); }
+    else if (e.key === "[" || e.key === "]") {
+      const presets = [2.5, 4, 6.5];
+      const cur = Math.max(0, presets.indexOf(state.penWidth));
+      const nextIdx = e.key === "[" ? Math.max(0, cur - 1) : Math.min(presets.length - 1, cur + 1);
+      handleAction(`width:${presets[nextIdx]}`);
+    } else if (/^[1-5]$/.test(e.key)) {
+      const palette = state.tool === "highlighter" ? HL_COLORS : PEN_COLORS;
+      const chosen = palette[Number(e.key) - 1];
+      if (chosen) handleAction(`color:${chosen.hex}`);
+    }
   }
 });
 window.addEventListener("keyup", (e) => {
