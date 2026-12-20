@@ -10,7 +10,8 @@ import {
   createDiamondPrimitive,
   createEllipsePrimitive,
   createLinePrimitive,
-  createRectPrimitive
+  createRectPrimitive,
+  resolveGeometryStrokeWidth
 } from "./shapes.js";
 import { getItemObject } from "./selection.js";
 import {
@@ -321,14 +322,15 @@ export function mountSuanxinInk(options = {}) {
     // Webpage cross-band geometry (Batch D / R12)
     if (WEB_SHAPE_TOOLS.has(cfg.tool)) {
       let sh = null;
+      const geomW = resolveGeometryStrokeWidth(cfg.width);
       if (cfg.tool === "line" || cfg.tool === "arrow") {
-        sh = createLinePrimitive(cfg.tool, pt.x, pt.y, pt.x, pt.y, cfg.color, cfg.width);
+        sh = createLinePrimitive(cfg.tool, pt.x, pt.y, pt.x, pt.y, cfg.color, geomW);
       } else if (cfg.tool === "rect") {
-        sh = createRectPrimitive(pt.x, pt.y, 0, 0, cfg.color, cfg.width, cfg.fillHatch);
+        sh = createRectPrimitive(pt.x, pt.y, 0, 0, cfg.color, geomW, cfg.fillHatch);
       } else if (cfg.tool === "diamond") {
-        sh = createDiamondPrimitive(pt.x, pt.y, 0, 0, cfg.color, cfg.width, cfg.fillHatch);
+        sh = createDiamondPrimitive(pt.x, pt.y, 0, 0, cfg.color, geomW, cfg.fillHatch);
       } else if (cfg.tool === "ellipse") {
-        sh = createEllipsePrimitive(pt.x, pt.y, 0, 0, cfg.color, cfg.width, cfg.fillHatch);
+        sh = createEllipsePrimitive(pt.x, pt.y, 0, 0, cfg.color, geomW, cfg.fillHatch);
       }
       if (sh) {
         sh.startX = pt.x;

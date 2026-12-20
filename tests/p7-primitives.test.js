@@ -26,6 +26,7 @@ function makeMockCtx() {
     moveTo: noop("moveTo"),
     lineTo: noop("lineTo"),
     quadraticCurveTo: noop("quadraticCurveTo"),
+    bezierCurveTo: noop("bezierCurveTo"),
     closePath: noop("closePath"),
     stroke: noop("stroke"),
     fill: noop("fill"),

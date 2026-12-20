@@ -29,6 +29,7 @@ import {
   migrateLegacyShapes,
   pointToSegmentDistSq,
   renderShapeToContext,
+  resolveGeometryStrokeWidth,
   solveControlFromDrag
 } from "./shapes.js";
 import {
@@ -560,8 +561,8 @@ export class InfiniteWhiteboard {
       if (ref.kind === "stroke") {
         obj.width = width;
         changed = true;
-      } else if (obj.type !== "web-card" && obj.type !== "step-badge" && obj.type !== "text") {
-        obj.strokeWidth = width;
+      } else if (obj.type !== "web-card" && obj.type !== "step-badge" && obj.type !== "text" && obj.type !== "array" && obj.type !== "matrix") {
+        obj.strokeWidth = resolveGeometryStrokeWidth(width);
         changed = true;
       }
     }
@@ -1363,7 +1364,7 @@ export class InfiniteWhiteboard {
         if (hit?.kind === "shape" && hit.item.type === "graph-node") {
           e.preventDefault();
           try { this.canvas.setPointerCapture(e.pointerId); } catch {}
-          const arr = createLinePrimitive("arrow", worldPt.x, worldPt.y, worldPt.x, worldPt.y, toolCfg.color || "#2563eb", 2.6);
+          const arr = createLinePrimitive("arrow", worldPt.x, worldPt.y, worldPt.x, worldPt.y, toolCfg.color || "#2563eb", resolveGeometryStrokeWidth(toolCfg.width));
           arr.startBoundId = hit.item.id;
           this.activeShape = { ...arr, pointerId: e.pointerId, startX: worldPt.x, startY: worldPt.y, originTool: "connector" };
           this.renderLiveFull();
@@ -1396,7 +1397,7 @@ export class InfiniteWhiteboard {
         if (ctrl) {
           try { this.canvas.setPointerCapture(e.pointerId); } catch {}
           if (ctrl.type === "connector") {
-            const arr = createLinePrimitive("arrow", ctrl.x, ctrl.y, worldPt.x, worldPt.y, toolCfg.color || "#2563eb", 2.6);
+            const arr = createLinePrimitive("arrow", ctrl.x, ctrl.y, worldPt.x, worldPt.y, toolCfg.color || "#2563eb", resolveGeometryStrokeWidth(toolCfg.width));
             arr.startBoundId = ctrl.sourceId;
             this.activeShape = { ...arr, pointerId: e.pointerId, startX: ctrl.x, startY: ctrl.y, originTool: "connector" };
             this.renderLiveFull();
@@ -1537,7 +1538,7 @@ export class InfiniteWhiteboard {
       // 3. Drag-creation tools: Line, Arrow, Rect, Diamond, Ellipse, Array, Matrix
       if (SHAPE_DRAG_TOOLS.has(toolCfg.tool)) {
         try { this.canvas.setPointerCapture(e.pointerId); } catch {}
-        const strokeW = Math.max(1.5, toolCfg.width ? toolCfg.width * 0.65 : 2.6);
+        const strokeW = resolveGeometryStrokeWidth(toolCfg.width);
         let draft = null;
         if (toolCfg.tool === "line" || toolCfg.tool === "arrow") {
           draft = createLinePrimitive(toolCfg.tool, worldPt.x, worldPt.y, worldPt.x, worldPt.y, toolCfg.color || "#0f172a", strokeW);
@@ -1807,7 +1808,7 @@ export class InfiniteWhiteboard {
               if (!this.activeStroke) return;
               const rec = recognizeInkShape(this.activeStroke.points, {
                 color: this.activeStroke.color,
-                strokeWidth: Math.max(2, this.activeStroke.width * 0.7),
+                strokeWidth: resolveGeometryStrokeWidth(this.activeStroke.width),
                 fillHatch: Boolean(toolCfg.fillHatch)
               });
               if (rec) {

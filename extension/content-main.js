@@ -8,7 +8,8 @@ import {
   createDiamondPrimitive,
   createEllipsePrimitive,
   createLinePrimitive,
-  createRectPrimitive
+  createRectPrimitive,
+  resolveGeometryStrokeWidth
 } from "./shared/src/sdk/shapes.js";
 import { findPrimaryScrollContainer } from "./scroll-target.js";
 
@@ -299,14 +300,15 @@ export function initExtensionContentScript(runtimeApi = globalThis.chrome?.runti
       // Cross-band webpage geometry (Batch D / R12)
       if (WEB_SHAPE_TOOLS.has(state.tool)) {
         let sh = null;
+        const geomW = resolveGeometryStrokeWidth(state.penWidth);
         if (state.tool === "line" || state.tool === "arrow") {
-          sh = createLinePrimitive(state.tool, pt.x, pt.y, pt.x, pt.y, state.penColor, state.penWidth);
+          sh = createLinePrimitive(state.tool, pt.x, pt.y, pt.x, pt.y, state.penColor, geomW);
         } else if (state.tool === "rect") {
-          sh = createRectPrimitive(pt.x, pt.y, 0, 0, state.penColor, state.penWidth, state.fillHatch);
+          sh = createRectPrimitive(pt.x, pt.y, 0, 0, state.penColor, geomW, state.fillHatch);
         } else if (state.tool === "diamond") {
-          sh = createDiamondPrimitive(pt.x, pt.y, 0, 0, state.penColor, state.penWidth, state.fillHatch);
+          sh = createDiamondPrimitive(pt.x, pt.y, 0, 0, state.penColor, geomW, state.fillHatch);
         } else if (state.tool === "ellipse") {
-          sh = createEllipsePrimitive(pt.x, pt.y, 0, 0, state.penColor, state.penWidth, state.fillHatch);
+          sh = createEllipsePrimitive(pt.x, pt.y, 0, 0, state.penColor, geomW, state.fillHatch);
         }
         if (sh) {
           sh.startX = pt.x;

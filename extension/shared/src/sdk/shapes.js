@@ -26,6 +26,17 @@ export const MATRIX_DEFAULT_CELL_W = 56;
 export const MATRIX_DEFAULT_CELL_H = 38;
 export const MATRIX_ROW_HEADER_W = 36;
 export const WEB_CARD_HEADER_H = 44;
+export const DEFAULT_GEOMETRY_STROKE_WIDTH = 2.6;
+
+/**
+ * Unified geometry stroke width mapping across toolbar creation, hold-to-shape,
+ * webpage annotation, connector handles, and selection width adjustments.
+ * Maps default Web pen width (4) -> desktop baseline 2.6.
+ */
+export function resolveGeometryStrokeWidth(penWidth) {
+  if (!Number.isFinite(penWidth) || penWidth <= 0) return DEFAULT_GEOMETRY_STROKE_WIDTH;
+  return Math.round(clamp(penWidth * 0.65, 1.5, 16) * 10) / 10;
+}
 
 export function hashSeed(input) {
   let h = 2166136261;
@@ -805,21 +816,370 @@ export function computeAnchorPoint(target, towardX, towardY) {
   return { x: cx + dx * t, y: cy + dy * t };
 }
 
-// ---------- Rough & Hatch Drawing Helpers (Section 3.2) ----------
+// ---------- Rough.rs-Faithful Geometry Engine (Desktop Parity) ----------
 
-function drawRoughSegment(ctx, x1, y1, x2, y2, rng) {
-  const dist = Math.hypot(x2 - x1, y2 - y1);
-  if (dist < 0.5) return;
-  const maxJ = Math.min(2.0, dist * 0.1);
-  for (let pass = 0; pass < 2; pass++) {
-    const j = pass === 0 ? maxJ : maxJ * 0.5;
-    const mx = (x1 + x2) * 0.5 + (rng() - 0.5) * j * 1.8;
-    const my = (y1 + y2) * 0.5 + (rng() - 0.5) * j * 1.8;
-    ctx.beginPath();
-    ctx.moveTo(x1 + (rng() - 0.5) * j, y1 + (rng() - 0.5) * j);
-    ctx.quadraticCurveTo(mx, my, x2 + (rng() - 0.5) * j, y2 + (rng() - 0.5) * j);
-    ctx.stroke();
+function offsetRng(min, max, rng, roughness = 1.0, roughnessGain = 1.0) {
+  return roughness * roughnessGain * (rng() * (max - min) + min);
+}
+
+function offsetOptRng(x, rng, roughness = 1.0, roughnessGain = 1.0) {
+  return offsetRng(-x, x, rng, roughness, roughnessGain);
+}
+
+/**
+ * Desktop rough.rs length-adaptive roughness gain for lines.
+ */
+export function computeLineRoughnessGain(length) {
+  if (length < 200) return 1.0;
+  if (length > 500) return 0.4;
+  return -0.0016668 * length + 1.233334;
+}
+
+/**
+ * Build one cubic Bezier pass of a rough line (desktop draw_rough_line_opts).
+ */
+export function buildRoughLinePass(x1, y1, x2, y2, rng, opts = {}, overlay = false) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lengthSq = dx * dx + dy * dy;
+  const length = Math.sqrt(lengthSq);
+  if (length < 0.5) return null;
+
+  const roughnessGain = computeLineRoughnessGain(length);
+  const roughness = opts.roughness ?? 1.0;
+  const bowing = opts.bowing ?? 1.0;
+  const maxRandomnessOffset = opts.maxRandomnessOffset ?? 2.0;
+
+  let offset = maxRandomnessOffset;
+  if (offset * offset * 100 > lengthSq) {
+    offset = length / 10;
   }
+  const halfOffset = offset / 2;
+
+  const divergePoint = 0.2 + rng() * 0.2;
+  let midDispX = (bowing * maxRandomnessOffset * dy) / 200;
+  let midDispY = (bowing * maxRandomnessOffset * -dx) / 200;
+  midDispX = offsetOptRng(midDispX, rng, roughness, roughnessGain);
+  midDispY = offsetOptRng(midDispY, rng, roughness, roughnessGain);
+
+  const effOff = overlay ? halfOffset : offset;
+  const sx = x1 + offsetOptRng(effOff, rng, roughness, roughnessGain);
+  const sy = y1 + offsetOptRng(effOff, rng, roughness, roughnessGain);
+  const c1x = midDispX + x1 + dx * divergePoint + offsetOptRng(effOff, rng, roughness, roughnessGain);
+  const c1y = midDispY + y1 + dy * divergePoint + offsetOptRng(effOff, rng, roughness, roughnessGain);
+  const c2x = midDispX + x1 + 2 * dx * divergePoint + offsetOptRng(effOff, rng, roughness, roughnessGain);
+  const c2y = midDispY + y1 + 2 * dy * divergePoint + offsetOptRng(effOff, rng, roughness, roughnessGain);
+  const ex = x2 + offsetOptRng(effOff, rng, roughness, roughnessGain);
+  const ey = y2 + offsetOptRng(effOff, rng, roughness, roughnessGain);
+
+  return { sx, sy, c1x, c1y, c2x, c2y, ex, ey };
+}
+
+function appendRoughLinePass(ctx, pass, move = true) {
+  if (!pass) return;
+  if (move) ctx.moveTo(pass.sx, pass.sy);
+  ctx.bezierCurveTo(pass.c1x, pass.c1y, pass.c2x, pass.c2y, pass.ex, pass.ey);
+}
+
+/**
+ * Draw a double-stroked rough line using two independent cubic Bezier passes.
+ */
+export function drawRoughLineOpts(ctx, x1, y1, x2, y2, rng, opts = {}) {
+  const pass1 = buildRoughLinePass(x1, y1, x2, y2, rng, opts, false);
+  if (!pass1) return;
+  const pass2 = opts.disableMultiStroke ? null : buildRoughLinePass(x1, y1, x2, y2, rng, opts, true);
+  ctx.beginPath();
+  appendRoughLinePass(ctx, pass1, true);
+  if (pass2) appendRoughLinePass(ctx, pass2, true);
+  ctx.stroke();
+}
+
+/**
+ * Desktop rough.rs dynamic ellipse sampling parameters & shared semi-axis fit.
+ */
+export function generateEllipseParams(width, height, rng, opts = {}) {
+  const roughness = opts.roughness ?? 1.0;
+  const curveFitRandomness = opts.curveFitRandomness ?? 0.05;
+  const baseRx = Math.max(0.5, Math.abs(width) * 0.5);
+  const baseRy = Math.max(0.5, Math.abs(height) * 0.5);
+
+  const psq = Math.sqrt(Math.PI * 2 * Math.sqrt((baseRx * baseRx + baseRy * baseRy) * 0.5));
+  const stepCount = Math.ceil(Math.max(9, (9 / Math.sqrt(200)) * psq));
+  const increment = (Math.PI * 2) / stepCount;
+
+  const rx = Math.max(0.5, baseRx + offsetOptRng(baseRx * curveFitRandomness, rng, roughness, 1.0));
+  const ry = Math.max(0.5, baseRy + offsetOptRng(baseRy * curveFitRandomness, rng, roughness, 1.0));
+
+  return { rx, ry, increment, stepCount };
+}
+
+/**
+ * Desktop rough.rs compute_ellipse_points: random start angle, 0.9 lead-in auxiliary
+ * point, full loop, natural overlap, 0.98 taper, and 0.9 lead-out auxiliary point.
+ */
+export function computeEllipsePoints(increment, cx, cy, rx, ry, offset, overlap, rng, roughness = 1.0) {
+  const radOffset = offsetOptRng(0.5, rng, roughness, 1.0) - Math.PI * 0.5;
+  // Preserve full desktop offset for normal ellipses; clamp only extreme micro/needle ellipses
+  const minR = Math.min(rx, ry);
+  const effOff = minR >= 7 ? offset : Math.min(offset, Math.max(0.15, minR * 0.22));
+  const pts = [];
+
+  // Lead-in auxiliary tangent point (0.9 radius, not drawn directly)
+  pts.push({
+    x: offsetOptRng(effOff, rng, roughness, 1.0) + cx + 0.9 * rx * Math.cos(radOffset - increment),
+    y: offsetOptRng(effOff, rng, roughness, 1.0) + cy + 0.9 * ry * Math.sin(radOffset - increment)
+  });
+
+  // Main ellipse samples
+  const endAngle = Math.PI * 2 + radOffset - 0.01;
+  for (let angle = radOffset; angle < endAngle; angle += increment) {
+    pts.push({
+      x: offsetOptRng(effOff, rng, roughness, 1.0) + cx + rx * Math.cos(angle),
+      y: offsetOptRng(effOff, rng, roughness, 1.0) + cy + ry * Math.sin(angle)
+    });
+  }
+
+  // Natural closure past start angle (keeps uniform angular spacing for C1 spline)
+  pts.push({
+    x: offsetOptRng(effOff, rng, roughness, 1.0) + cx + rx * Math.cos(radOffset + Math.PI * 2),
+    y: offsetOptRng(effOff, rng, roughness, 1.0) + cy + ry * Math.sin(radOffset + Math.PI * 2)
+  });
+
+  if (overlap > 1e-4) {
+    // Smooth overlap & gentle 0.98 radial taper over a non-degenerate arc span
+    const taperAngle = radOffset + Math.PI * 2 + Math.max(overlap, increment * 0.45);
+    pts.push({
+      x: offsetOptRng(effOff, rng, roughness, 1.0) + cx + 0.98 * rx * Math.cos(taperAngle),
+      y: offsetOptRng(effOff, rng, roughness, 1.0) + cy + 0.98 * ry * Math.sin(taperAngle)
+    });
+    // Lead-out auxiliary tangent point (not drawn directly)
+    pts.push({
+      x: offsetOptRng(effOff, rng, roughness, 1.0) + cx + 0.95 * rx * Math.cos(taperAngle + increment),
+      y: offsetOptRng(effOff, rng, roughness, 1.0) + cy + 0.95 * ry * Math.sin(taperAngle + increment)
+    });
+  } else {
+    // Second pass (overlap === 0): smooth tangent lead-out without inward hook
+    pts.push({
+      x: offsetOptRng(effOff, rng, roughness, 1.0) + cx + 0.98 * rx * Math.cos(radOffset + Math.PI * 2 + increment),
+      y: offsetOptRng(effOff, rng, roughness, 1.0) + cy + 0.98 * ry * Math.sin(radOffset + Math.PI * 2 + increment)
+    });
+  }
+
+  return pts;
+}
+
+/**
+ * Desktop rough.rs draw_curve_ops: Catmull-Rom spline converted to smooth C1 cubic Beziers.
+ */
+export function drawCurveOps(ctx, points, curveTightness = 0) {
+  const len = points.length;
+  if (len <= 3) return;
+  const s = 1 - curveTightness;
+  ctx.moveTo(points[1].x, points[1].y);
+  for (let i = 1; i + 2 < len; i++) {
+    const p0 = points[i - 1];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[i + 2];
+    const c1x = p1.x + (s * (p2.x - p0.x)) / 6;
+    const c1y = p1.y + (s * (p2.y - p0.y)) / 6;
+    const c2x = p2.x + (s * (p1.x - p3.x)) / 6;
+    const c2y = p2.y + (s * (p1.y - p3.y)) / 6;
+    ctx.bezierCurveTo(c1x, c1y, c2x, c2y, p2.x, p2.y);
+  }
+}
+
+/**
+ * Desktop rough.rs create_rough_ellipse_geometry: two distinct passes sharing semi-axes.
+ */
+export function drawRoughEllipse(ctx, cx, cy, width, height, rng, opts = {}) {
+  const roughness = opts.roughness ?? 1.0;
+  const params = generateEllipseParams(width, height, rng, opts);
+  const innerOverlap = 0.4 + rng() * 0.6;
+  const overlap1 = params.increment * (0.1 + rng() * (innerOverlap - 0.1));
+
+  const pts1 = computeEllipsePoints(params.increment, cx, cy, params.rx, params.ry, 1.0, overlap1, rng, roughness);
+  const pts2 = opts.disableMultiStroke
+    ? null
+    : computeEllipsePoints(params.increment, cx, cy, params.rx, params.ry, 1.5, 0, rng, roughness);
+
+  ctx.beginPath();
+  drawCurveOps(ctx, pts1, 0);
+  if (pts2) drawCurveOps(ctx, pts2, 0);
+  ctx.stroke();
+  return { params, pts1, pts2 };
+}
+
+/**
+ * Desktop rough.rs create_rough_filled_ellipse_geometry (for GraphNode & StepBadge).
+ */
+export function drawRoughFilledEllipse(ctx, cx, cy, width, height, rng, fillStyle, strokeStyle, lineWidth, opts = {}) {
+  const roughness = opts.roughness ?? 0.9;
+  const params = generateEllipseParams(width, height, rng, { ...opts, roughness });
+  const innerOverlap = 0.4 + rng() * 0.6;
+  const overlap1 = params.increment * (0.1 + rng() * (innerOverlap - 0.1));
+
+  const pts1 = computeEllipsePoints(params.increment, cx, cy, params.rx, params.ry, 1.0, overlap1, rng, roughness);
+  const pts2 = computeEllipsePoints(params.increment, cx, cy, params.rx, params.ry, 1.5, 0, rng, roughness);
+
+  // Fill with smooth closed first pass
+  ctx.fillStyle = fillStyle;
+  ctx.beginPath();
+  drawCurveOps(ctx, pts1, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  // Stroke with natural double-pass outline
+  ctx.strokeStyle = strokeStyle;
+  ctx.lineWidth = lineWidth;
+  ctx.beginPath();
+  drawCurveOps(ctx, pts1, 0);
+  drawCurveOps(ctx, pts2, 0);
+  ctx.stroke();
+}
+
+/**
+ * Rough quadratic curve (for curved lines/arrows): degree-elevated to cubic Bezier
+ * with length-adaptive roughnessGain and two independent passes.
+ */
+function drawRoughQuadCurve(ctx, p0, c, p1, rng, opts = {}) {
+  const chord = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+  const ctrlLen = Math.hypot(c.x - p0.x, c.y - p0.y) + Math.hypot(p1.x - c.x, p1.y - c.y);
+  const approxLen = (chord + ctrlLen) * 0.5;
+  if (approxLen < 0.5) return;
+
+  const roughness = opts.roughness ?? 1.0;
+  const bowing = opts.bowing ?? 0.85;
+  const maxOff = opts.maxRandomnessOffset ?? 2.0;
+  const gain = computeLineRoughnessGain(approxLen);
+  const offset = Math.min(maxOff, approxLen / 10);
+
+  // Degree-elevate quadratic (p0, c, p1) -> cubic (p0, cp1, cp2, p1)
+  const cp1x = p0.x + (2 / 3) * (c.x - p0.x);
+  const cp1y = p0.y + (2 / 3) * (c.y - p0.y);
+  const cp2x = p1.x + (2 / 3) * (c.x - p1.x);
+  const cp2y = p1.y + (2 / 3) * (c.y - p1.y);
+  const dx = p1.x - p0.x;
+  const dy = p1.y - p0.y;
+
+  ctx.beginPath();
+  for (let pass = 0; pass < 2; pass++) {
+    const effOff = pass === 0 ? offset : offset * 0.5;
+    const midX = offsetOptRng((bowing * maxOff * dy) / 260, rng, roughness, gain);
+    const midY = offsetOptRng((bowing * maxOff * -dx) / 260, rng, roughness, gain);
+    ctx.moveTo(
+      p0.x + offsetOptRng(effOff, rng, roughness, gain),
+      p0.y + offsetOptRng(effOff, rng, roughness, gain)
+    );
+    ctx.bezierCurveTo(
+      cp1x + midX + offsetOptRng(effOff, rng, roughness, gain),
+      cp1y + midY + offsetOptRng(effOff, rng, roughness, gain),
+      cp2x + midX + offsetOptRng(effOff, rng, roughness, gain),
+      cp2y + midY + offsetOptRng(effOff, rng, roughness, gain),
+      p1.x + offsetOptRng(effOff, rng, roughness, gain),
+      p1.y + offsetOptRng(effOff, rng, roughness, gain)
+    );
+  }
+  ctx.stroke();
+}
+
+/**
+ * Rough rounded rectangle: 4 rough cubic edges seamlessly connected by adaptive rounded corners.
+ */
+function drawRoughRoundedRect(ctx, x, y, w, h, radius, rng, opts = {}) {
+  if (w < 1 || h < 1) return;
+  const r = clamp(radius, 0, Math.min(w, h) * 0.5);
+  if (r <= 1.5) {
+    drawRoughLineOpts(ctx, x, y, x + w, y, rng, opts);
+    drawRoughLineOpts(ctx, x + w, y, x + w, y + h, rng, opts);
+    drawRoughLineOpts(ctx, x + w, y + h, x, y + h, rng, opts);
+    drawRoughLineOpts(ctx, x, y + h, x, y, rng, opts);
+    return;
+  }
+
+  const edgeOpts = { ...opts, bowing: opts.bowing ?? 0.9 };
+  ctx.beginPath();
+  for (let pass = 0; pass < 2; pass++) {
+    const overlay = pass === 1;
+    const top = buildRoughLinePass(x + r, y, x + w - r, y, rng, edgeOpts, overlay);
+    const right = buildRoughLinePass(x + w, y + r, x + w, y + h - r, rng, edgeOpts, overlay);
+    const bottom = buildRoughLinePass(x + w - r, y + h, x + r, y + h, rng, edgeOpts, overlay);
+    const left = buildRoughLinePass(x, y + h - r, x, y + r, rng, edgeOpts, overlay);
+    const j = overlay ? 0.5 : 1.0;
+    const trCx = x + w + offsetOptRng(j, rng);
+    const trCy = y + offsetOptRng(j, rng);
+    const brCx = x + w + offsetOptRng(j, rng);
+    const brCy = y + h + offsetOptRng(j, rng);
+    const blCx = x + offsetOptRng(j, rng);
+    const blCy = y + h + offsetOptRng(j, rng);
+    const tlCx = x + offsetOptRng(j, rng);
+    const tlCy = y + offsetOptRng(j, rng);
+
+    const startX = top ? top.sx : x + r;
+    const startY = top ? top.sy : y;
+    ctx.moveTo(startX, startY);
+    if (top) ctx.bezierCurveTo(top.c1x, top.c1y, top.c2x, top.c2y, top.ex, top.ey);
+    ctx.quadraticCurveTo(trCx, trCy, right ? right.sx : x + w, right ? right.sy : y + r);
+    if (right) ctx.bezierCurveTo(right.c1x, right.c1y, right.c2x, right.c2y, right.ex, right.ey);
+    ctx.quadraticCurveTo(brCx, brCy, bottom ? bottom.sx : x + w - r, bottom ? bottom.sy : y + h);
+    if (bottom) ctx.bezierCurveTo(bottom.c1x, bottom.c1y, bottom.c2x, bottom.c2y, bottom.ex, bottom.ey);
+    ctx.quadraticCurveTo(blCx, blCy, left ? left.sx : x, left ? left.sy : y + h - r);
+    if (left) ctx.bezierCurveTo(left.c1x, left.c1y, left.c2x, left.c2y, left.ex, left.ey);
+    ctx.quadraticCurveTo(tlCx, tlCy, startX, startY);
+  }
+  ctx.stroke();
+}
+
+/**
+ * Rough diamond: 4 rough cubic edges with smooth rounded vertex transitions (no vertex cracks/overshoot).
+ */
+function drawRoughDiamond(ctx, x, y, w, h, rng, opts = {}) {
+  if (w < 1 || h < 1) return;
+  const cx = x + w * 0.5;
+  const cy = y + h * 0.5;
+  const verts = [
+    { x: cx, y },
+    { x: x + w, y: cy },
+    { x: cx, y: y + h },
+    { x, y: cy }
+  ];
+  const sideLen = Math.hypot(w * 0.5, h * 0.5);
+  const cornerFrac = sideLen > 8 ? clamp(Math.min(12, sideLen * 0.12) / sideLen, 0.02, 0.16) : 0;
+
+  const lerpPt = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+  const edgeOpts = { ...opts, bowing: opts.bowing ?? 0.9 };
+
+  ctx.beginPath();
+  for (let pass = 0; pass < 2; pass++) {
+    const overlay = pass === 1;
+    const edges = [];
+    for (let i = 0; i < 4; i++) {
+      const a = verts[i];
+      const b = verts[(i + 1) % 4];
+      const pStart = lerpPt(a, b, cornerFrac);
+      const pEnd = lerpPt(b, a, cornerFrac);
+      edges.push(buildRoughLinePass(pStart.x, pStart.y, pEnd.x, pEnd.y, rng, edgeOpts, overlay));
+    }
+    const j = overlay ? 0.45 : 0.9;
+    const first = edges[0];
+    if (!first) continue;
+    ctx.moveTo(first.sx, first.sy);
+    for (let i = 0; i < 4; i++) {
+      const cur = edges[i];
+      const next = edges[(i + 1) % 4];
+      const cornerV = verts[(i + 1) % 4];
+      if (cur) ctx.bezierCurveTo(cur.c1x, cur.c1y, cur.c2x, cur.c2y, cur.ex, cur.ey);
+      if (next) {
+        ctx.quadraticCurveTo(
+          cornerV.x + offsetOptRng(j, rng),
+          cornerV.y + offsetOptRng(j, rng),
+          next.sx,
+          next.sy
+        );
+      }
+    }
+  }
+  ctx.stroke();
 }
 
 function traceRoundedRectPath(ctx, x, y, w, h, r) {
@@ -970,13 +1330,7 @@ export function renderShapeToContext(ctx, shape, opts = {}) {
     } else if (shape.control) {
       const c = shape.control;
       if (rough) {
-        for (let pass = 0; pass < 2; pass++) {
-          const j = pass === 0 ? 1.4 : 0.7;
-          ctx.beginPath();
-          ctx.moveTo(p0.x + (rng() - 0.5) * j, p0.y + (rng() - 0.5) * j);
-          ctx.quadraticCurveTo(c.x + (rng() - 0.5) * j, c.y + (rng() - 0.5) * j, p1.x + (rng() - 0.5) * j, p1.y + (rng() - 0.5) * j);
-          ctx.stroke();
-        }
+        drawRoughQuadCurve(ctx, p0, c, p1, rng);
       } else {
         ctx.beginPath();
         ctx.moveTo(p0.x, p0.y);
@@ -990,7 +1344,7 @@ export function renderShapeToContext(ctx, shape, opts = {}) {
       }
     } else {
       if (rough) {
-        drawRoughSegment(ctx, p0.x, p0.y, p1.x, p1.y, rng);
+        drawRoughLineOpts(ctx, p0.x, p0.y, p1.x, p1.y, rng);
       } else {
         ctx.beginPath();
         ctx.moveTo(p0.x, p0.y);
@@ -1007,11 +1361,17 @@ export function renderShapeToContext(ctx, shape, opts = {}) {
       const ly = p1.y - headLen * Math.sin(tipAngle - spread);
       const rx = p1.x - headLen * Math.cos(tipAngle + spread);
       const ry = p1.y - headLen * Math.sin(tipAngle + spread);
-      ctx.beginPath();
-      ctx.moveTo(lx, ly);
-      ctx.lineTo(p1.x, p1.y);
-      ctx.lineTo(rx, ry);
-      ctx.stroke();
+      if (rough && !shape.isElbow) {
+        const wingOpts = { bowing: 0.35, maxRandomnessOffset: 1.1 };
+        drawRoughLineOpts(ctx, p1.x, p1.y, lx, ly, rng, wingOpts);
+        drawRoughLineOpts(ctx, p1.x, p1.y, rx, ry, rng, wingOpts);
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(lx, ly);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.lineTo(rx, ry);
+        ctx.stroke();
+      }
     }
 
     if (shape.boundText?.text && opts.skipTextForId !== shape.id) {
@@ -1033,18 +1393,7 @@ export function renderShapeToContext(ctx, shape, opts = {}) {
     }
     ctx.lineWidth = Math.max(1.2, baseStroke * 0.85);
     if (rough) {
-      for (let pass = 0; pass < 2; pass++) {
-        const j = pass === 0 ? 1.5 : 0.75;
-        traceRoundedRectPath(
-          ctx,
-          x + (rng() - 0.5) * j,
-          y + (rng() - 0.5) * j,
-          w + (rng() - 0.5) * j,
-          h + (rng() - 0.5) * j,
-          radius
-        );
-        ctx.stroke();
-      }
+      drawRoughRoundedRect(ctx, x, y, w, h, radius, rng);
     } else {
       traceRoundedRectPath(ctx, x, y, w, h, radius);
       ctx.stroke();
@@ -1066,10 +1415,7 @@ export function renderShapeToContext(ctx, shape, opts = {}) {
     const cx = x + w * 0.5;
     const cy = y + h * 0.5;
     if (rough) {
-      drawRoughSegment(ctx, cx, y, x + w, cy, rng);
-      drawRoughSegment(ctx, x + w, cy, cx, y + h, rng);
-      drawRoughSegment(ctx, cx, y + h, x, cy, rng);
-      drawRoughSegment(ctx, x, cy, cx, y, rng);
+      drawRoughDiamond(ctx, x, y, w, h, rng);
     } else {
       traceDiamondPath(ctx, x, y, w, h);
       ctx.stroke();
@@ -1096,20 +1442,7 @@ export function renderShapeToContext(ctx, shape, opts = {}) {
     }
     ctx.lineWidth = Math.max(1.2, baseStroke * 0.85);
     if (rough) {
-      const steps = 28;
-      for (let pass = 0; pass < 2; pass++) {
-        const j = pass === 0 ? Math.min(2, Math.min(rx, ry) * 0.04) : Math.min(1, Math.min(rx, ry) * 0.02);
-        ctx.beginPath();
-        for (let i = 0; i <= steps; i++) {
-          const ang = (i / steps) * Math.PI * 2;
-          const px = cx + Math.cos(ang) * (rx + (rng() - 0.5) * j * 2);
-          const py = cy + Math.sin(ang) * (ry + (rng() - 0.5) * j * 2);
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
-        ctx.closePath();
-        ctx.stroke();
-      }
+      drawRoughEllipse(ctx, cx, cy, w, h, rng);
     } else {
       ctx.beginPath();
       ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
@@ -1143,16 +1476,21 @@ export function renderShapeToContext(ctx, shape, opts = {}) {
     const r = shape.radius || Math.min(shape.width || 44, shape.height || 44) * 0.5;
     const cx = shape.x + r;
     const cy = shape.y + r;
-    ctx.fillStyle = "rgba(31, 36, 46, 0.85)";
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
+    const nodeStroke = Math.max(1.5, baseStroke);
+    if (rough) {
+      drawRoughFilledEllipse(ctx, cx, cy, r * 2, r * 2, rng, "rgba(31, 36, 46, 0.85)", shape.color || "#2563eb", nodeStroke, { roughness: 0.85 });
+    } else {
+      ctx.fillStyle = "rgba(31, 36, 46, 0.85)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
 
-    ctx.strokeStyle = shape.color || "#2563eb";
-    ctx.lineWidth = Math.max(1.5, baseStroke);
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.stroke();
+      ctx.strokeStyle = shape.color || "#2563eb";
+      ctx.lineWidth = nodeStroke;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     if (opts.skipTextForId !== shape.id && shape.label !== undefined && shape.label !== "") {
       const labelStr = String(shape.label);
@@ -1172,16 +1510,20 @@ export function renderShapeToContext(ctx, shape, opts = {}) {
     const r = shape.radius || 17;
     const cx = shape.x + r;
     const cy = shape.y + r;
-    ctx.fillStyle = shape.color || "#dc2626";
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
+    if (rough) {
+      drawRoughFilledEllipse(ctx, cx, cy, r * 2, r * 2, rng, shape.color || "#dc2626", "rgba(255, 255, 255, 0.94)", 2, { roughness: 0.8 });
+    } else {
+      ctx.fillStyle = shape.color || "#dc2626";
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
 
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.94)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.stroke();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.94)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     if (opts.skipTextForId !== shape.id) {
       const numStr = String(shape.number ?? 1);

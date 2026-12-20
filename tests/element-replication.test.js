@@ -37,7 +37,7 @@ import { SdkDocumentStore, createSdkMemoryStorage } from "../src/sdk/storage.js"
 function makeMockCtx() {
   return {
     save() {}, restore() {}, beginPath() {}, closePath() {},
-    moveTo() {}, lineTo() {}, quadraticCurveTo() {}, arc() {}, ellipse() {},
+    moveTo() {}, lineTo() {}, quadraticCurveTo() {}, bezierCurveTo() {}, arc() {}, ellipse() {},
     rect() {}, roundRect() {}, stroke() {}, fill() {}, clip() {},
     fillRect() {}, strokeRect() {}, fillText() {}, drawImage() {},
     setLineDash() {}, measureText(t) { return { width: String(t).length * 10 }; }
