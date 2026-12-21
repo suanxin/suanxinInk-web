@@ -117,10 +117,13 @@ export class ShadowToolbar {
           font-size: 11px; color: #cbd5e1; padding: 2px 6px;
           background: rgba(255,255,255,0.08); border-radius: 6px; white-space: nowrap;
         }
-        .collapsed-btn {
+        button.collapsed-btn {
           background: rgba(15, 23, 42, 0.92); color: #fff; border: 1px solid #3b82f6;
           padding: 7px 14px; border-radius: 999px; font-size: 12px; font-weight: 600;
           box-shadow: 0 6px 18px rgba(0,0,0,0.25); cursor: pointer;
+        }
+        button.collapsed-btn:hover {
+          background: rgba(30, 41, 59, 0.96); color: #ffffff; border-color: #60a5fa;
         }
       </style>
       <div class="wrap">
