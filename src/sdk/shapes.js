@@ -1295,6 +1295,50 @@ function drawLineLabelPill(ctx, cx, cy, boundText, lineColor) {
 
 // ---------- Main Renderer ----------
 
+const SHAPE_PATH_CACHE = new WeakMap();
+
+function createPath2DRecorder(path) {
+  return {
+    beginPath() {},
+    stroke() {},
+    moveTo(x, y) { path.moveTo(x, y); },
+    lineTo(x, y) { path.lineTo(x, y); },
+    bezierCurveTo(cp1x, cp1y, cp2x, cp2y, x, y) { path.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, x, y); },
+    quadraticCurveTo(cpx, cpy, x, y) { path.quadraticCurveTo(cpx, cpy, x, y); },
+    arc(x, y, r, s, e, ccw) { path.arc(x, y, r, s, e, ccw); },
+    ellipse(x, y, rx, ry, rot, s, e, ccw) { path.ellipse(x, y, rx, ry, rot, s, e, ccw); },
+    closePath() { path.closePath(); }
+  };
+}
+
+/**
+ * Strokes a shape's deterministic rough/smooth geometry using a WeakMap-cached Path2D
+ * when running in a browser environment (skips PRNG + Catmull-Rom + Bezier math on repeat frames).
+ * Falls back transparently to direct ctx drawing when Path2D is unavailable (e.g. Node tests).
+ */
+function strokeCachedShapePath(ctx, shape, cacheKey, buildFn) {
+  const Path2DCtor = globalThis.Path2D;
+  if (typeof Path2DCtor !== "function") {
+    buildFn(ctx);
+    return;
+  }
+  let entry = SHAPE_PATH_CACHE.get(shape);
+  if (!entry || entry.key !== cacheKey) {
+    const path = new Path2DCtor();
+    buildFn(createPath2DRecorder(path));
+    entry = { key: cacheKey, path };
+    SHAPE_PATH_CACHE.set(shape, entry);
+  }
+  ctx.stroke(entry.path);
+}
+
+export function isRectIntersectingViewport(rect, viewMinX, viewMinY, viewMaxX, viewMaxY) {
+  if (!rect) return true;
+  const x2 = rect.x + (rect.width || 0);
+  const y2 = rect.y + (rect.height || 0);
+  return !(x2 < viewMinX || rect.x > viewMaxX || y2 < viewMinY || rect.y > viewMaxY);
+}
+
 export function renderShapeToContext(ctx, shape, opts = {}) {
   if (!shape) return;
   if (opts.skipTextForId === shape.id && shape.type === "text") return;
@@ -1314,65 +1358,69 @@ export function renderShapeToContext(ctx, shape, opts = {}) {
   if (shape.type === "line" || shape.type === "arrow") {
     const p0 = { x: shape.x, y: shape.y };
     const p1 = { x: shape.x2, y: shape.y2 };
-    let tipAngle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
-    let segLen = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+    const ctrlKey = shape.control ? `${shape.control.x},${shape.control.y}` : "";
+    const lineKey = `${shape.id}|${shape.type}|${p0.x}|${p0.y}|${p1.x}|${p1.y}|${ctrlKey}|${shape.isElbow ? 1 : 0}|${shape.headSize || ""}|${baseStroke}|${rough ? 1 : 0}`;
+    strokeCachedShapePath(ctx, shape, lineKey, (target) => {
+      let tipAngle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+      let segLen = Math.hypot(p1.x - p0.x, p1.y - p0.y);
 
-    if (shape.isElbow) {
-      const pts = getElbowPoints(shape);
-      ctx.beginPath();
-      ctx.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-      ctx.stroke();
-      const last = pts[pts.length - 1];
-      const prev = pts[pts.length - 2] || p0;
-      tipAngle = Math.atan2(last.y - prev.y, last.x - prev.x);
-      segLen = Math.hypot(last.x - prev.x, last.y - prev.y);
-    } else if (shape.control) {
-      const c = shape.control;
-      if (rough) {
-        drawRoughQuadCurve(ctx, p0, c, p1, rng);
+      if (shape.isElbow) {
+        const pts = getElbowPoints(shape);
+        target.beginPath();
+        target.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) target.lineTo(pts[i].x, pts[i].y);
+        target.stroke();
+        const last = pts[pts.length - 1];
+        const prev = pts[pts.length - 2] || p0;
+        tipAngle = Math.atan2(last.y - prev.y, last.x - prev.x);
+        segLen = Math.hypot(last.x - prev.x, last.y - prev.y);
+      } else if (shape.control) {
+        const c = shape.control;
+        if (rough) {
+          drawRoughQuadCurve(target, p0, c, p1, rng);
+        } else {
+          target.beginPath();
+          target.moveTo(p0.x, p0.y);
+          target.quadraticCurveTo(c.x, c.y, p1.x, p1.y);
+          target.stroke();
+        }
+        const tx = p1.x - c.x;
+        const ty = p1.y - c.y;
+        if (Math.hypot(tx, ty) > 0.5) {
+          tipAngle = Math.atan2(ty, tx);
+        }
       } else {
-        ctx.beginPath();
-        ctx.moveTo(p0.x, p0.y);
-        ctx.quadraticCurveTo(c.x, c.y, p1.x, p1.y);
-        ctx.stroke();
+        if (rough) {
+          drawRoughLineOpts(target, p0.x, p0.y, p1.x, p1.y, rng);
+        } else {
+          target.beginPath();
+          target.moveTo(p0.x, p0.y);
+          target.lineTo(p1.x, p1.y);
+          target.stroke();
+        }
       }
-      const tx = p1.x - c.x;
-      const ty = p1.y - c.y;
-      if (Math.hypot(tx, ty) > 0.5) {
-        tipAngle = Math.atan2(ty, tx);
-      }
-    } else {
-      if (rough) {
-        drawRoughLineOpts(ctx, p0.x, p0.y, p1.x, p1.y, rng);
-      } else {
-        ctx.beginPath();
-        ctx.moveTo(p0.x, p0.y);
-        ctx.lineTo(p1.x, p1.y);
-        ctx.stroke();
-      }
-    }
 
-    if (shape.type === "arrow" && segLen > 2) {
-      const baseHead = clamp(shape.headSize || Math.max(16, baseStroke * 3.8), shape.isElbow ? 14 : 16, 32);
-      const headLen = Math.min(baseHead, segLen * 0.5);
-      const spread = shape.isElbow ? 0.44 : (20 * Math.PI) / 180;
-      const lx = p1.x - headLen * Math.cos(tipAngle - spread);
-      const ly = p1.y - headLen * Math.sin(tipAngle - spread);
-      const rx = p1.x - headLen * Math.cos(tipAngle + spread);
-      const ry = p1.y - headLen * Math.sin(tipAngle + spread);
-      if (rough && !shape.isElbow) {
-        const wingOpts = { bowing: 0.35, maxRandomnessOffset: 1.1 };
-        drawRoughLineOpts(ctx, p1.x, p1.y, lx, ly, rng, wingOpts);
-        drawRoughLineOpts(ctx, p1.x, p1.y, rx, ry, rng, wingOpts);
-      } else {
-        ctx.beginPath();
-        ctx.moveTo(lx, ly);
-        ctx.lineTo(p1.x, p1.y);
-        ctx.lineTo(rx, ry);
-        ctx.stroke();
+      if (shape.type === "arrow" && segLen > 2) {
+        const baseHead = clamp(shape.headSize || Math.max(16, baseStroke * 3.8), shape.isElbow ? 14 : 16, 32);
+        const headLen = Math.min(baseHead, segLen * 0.5);
+        const spread = shape.isElbow ? 0.44 : (20 * Math.PI) / 180;
+        const lx = p1.x - headLen * Math.cos(tipAngle - spread);
+        const ly = p1.y - headLen * Math.sin(tipAngle - spread);
+        const rx = p1.x - headLen * Math.cos(tipAngle + spread);
+        const ry = p1.y - headLen * Math.sin(tipAngle + spread);
+        if (rough && !shape.isElbow) {
+          const wingOpts = { bowing: 0.35, maxRandomnessOffset: 1.1 };
+          drawRoughLineOpts(target, p1.x, p1.y, lx, ly, rng, wingOpts);
+          drawRoughLineOpts(target, p1.x, p1.y, rx, ry, rng, wingOpts);
+        } else {
+          target.beginPath();
+          target.moveTo(lx, ly);
+          target.lineTo(p1.x, p1.y);
+          target.lineTo(rx, ry);
+          target.stroke();
+        }
       }
-    }
+    });
 
     if (shape.boundText?.text && opts.skipTextForId !== shape.id) {
       const mid = getLineMidpoint(shape);
@@ -1392,12 +1440,15 @@ export function renderShapeToContext(ctx, shape, opts = {}) {
       drawHatchFill(ctx, { x, y, width: w, height: h }, shape.color, () => traceRoundedRectPath(ctx, x, y, w, h, radius));
     }
     ctx.lineWidth = Math.max(1.2, baseStroke * 0.85);
-    if (rough) {
-      drawRoughRoundedRect(ctx, x, y, w, h, radius, rng);
-    } else {
-      traceRoundedRectPath(ctx, x, y, w, h, radius);
-      ctx.stroke();
-    }
+    const rectKey = `${shape.id}|rect|${x}|${y}|${w}|${h}|${rough ? 1 : 0}`;
+    strokeCachedShapePath(ctx, shape, rectKey, (target) => {
+      if (rough) {
+        drawRoughRoundedRect(target, x, y, w, h, radius, rng);
+      } else {
+        traceRoundedRectPath(target, x, y, w, h, radius);
+        target.stroke();
+      }
+    });
     if (shape.boundText?.text && opts.skipTextForId !== shape.id) {
       drawBoundTextCentered(ctx, x + w * 0.5, y + h * 0.5, shape.boundText, shape.color);
     }
@@ -1414,12 +1465,15 @@ export function renderShapeToContext(ctx, shape, opts = {}) {
     ctx.lineWidth = Math.max(1.2, baseStroke * 0.85);
     const cx = x + w * 0.5;
     const cy = y + h * 0.5;
-    if (rough) {
-      drawRoughDiamond(ctx, x, y, w, h, rng);
-    } else {
-      traceDiamondPath(ctx, x, y, w, h);
-      ctx.stroke();
-    }
+    const diamondKey = `${shape.id}|diamond|${x}|${y}|${w}|${h}|${rough ? 1 : 0}`;
+    strokeCachedShapePath(ctx, shape, diamondKey, (target) => {
+      if (rough) {
+        drawRoughDiamond(target, x, y, w, h, rng);
+      } else {
+        traceDiamondPath(target, x, y, w, h);
+        target.stroke();
+      }
+    });
     if (shape.boundText?.text && opts.skipTextForId !== shape.id) {
       drawBoundTextCentered(ctx, cx, cy, shape.boundText, shape.color);
     }
@@ -1441,13 +1495,16 @@ export function renderShapeToContext(ctx, shape, opts = {}) {
       });
     }
     ctx.lineWidth = Math.max(1.2, baseStroke * 0.85);
-    if (rough) {
-      drawRoughEllipse(ctx, cx, cy, w, h, rng);
-    } else {
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
+    const ellipseKey = `${shape.id}|ellipse|${x}|${y}|${w}|${h}|${rough ? 1 : 0}`;
+    strokeCachedShapePath(ctx, shape, ellipseKey, (target) => {
+      if (rough) {
+        drawRoughEllipse(target, cx, cy, w, h, rng);
+      } else {
+        target.beginPath();
+        target.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+        target.stroke();
+      }
+    });
     if (shape.boundText?.text && opts.skipTextForId !== shape.id) {
       drawBoundTextCentered(ctx, cx, cy, shape.boundText, shape.color);
     }

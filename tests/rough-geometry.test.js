@@ -19,6 +19,7 @@ import {
   drawRoughLineOpts,
   generateEllipseParams,
   getShapeBounds,
+  isRectIntersectingViewport,
   renderShapeToContext,
   resolveGeometryStrokeWidth
 } from "../src/sdk/shapes.js";
@@ -147,4 +148,67 @@ test("Unified geometry stroke width mapping matches desktop 2.6 baseline for def
   assert.equal(resolveGeometryStrokeWidth(4), 2.6);
   assert.equal(resolveGeometryStrokeWidth(2.5), 1.6);
   assert.equal(resolveGeometryStrokeWidth(6.5), 4.2);
+});
+
+test("Performance: Path2D WeakMap cache reuses geometry on repeat renders, invalidates on move/resize, and viewport culling filters off-screen rects", () => {
+  let path2dConstructs = 0;
+  let bezierOpsBuilt = 0;
+  class MockPath2D {
+    constructor() { path2dConstructs++; this.ops = 0; }
+    moveTo() { this.ops++; }
+    lineTo() { this.ops++; }
+    bezierCurveTo() { this.ops++; bezierOpsBuilt++; }
+    quadraticCurveTo() { this.ops++; }
+    arc() { this.ops++; }
+    ellipse() { this.ops++; }
+    closePath() { this.ops++; }
+  }
+
+  const prevPath2D = globalThis.Path2D;
+  globalThis.Path2D = MockPath2D;
+  try {
+    let strokePathCalls = 0;
+    const ctx = {
+      save() {}, restore() {},
+      stroke(p) { if (p instanceof MockPath2D) strokePathCalls++; },
+      beginPath() {}, moveTo() {}, lineTo() {}, bezierCurveTo() {}, quadraticCurveTo() {},
+      ellipse() {}, arc() {}, closePath() {}, fill() {}, fillRect() {}, fillText() {}
+    };
+
+    const ell = createEllipsePrimitive(100, 100, 160, 120, "#dc2626", 2.6, false);
+    const arrow = createLinePrimitive("arrow", 10, 20, 260, 180, "#2563eb", 2.6);
+
+    // First render builds 2 Path2D instances
+    renderShapeToContext(ctx, ell);
+    renderShapeToContext(ctx, arrow);
+    assert.equal(path2dConstructs, 2);
+    assert.equal(strokePathCalls, 2);
+    const opsAfterFirst = bezierOpsBuilt;
+    assert.ok(opsAfterFirst > 20);
+
+    // Repeat renders reuse cached Path2D with zero new geometry math
+    for (let i = 0; i < 10; i++) {
+      renderShapeToContext(ctx, ell);
+      renderShapeToContext(ctx, arrow);
+    }
+    assert.equal(path2dConstructs, 2);
+    assert.equal(bezierOpsBuilt, opsAfterFirst);
+    assert.equal(strokePathCalls, 22);
+
+    // Mutating geometry invalidates cache cleanly
+    ell.x += 25;
+    arrow.x2 += 30;
+    renderShapeToContext(ctx, ell);
+    renderShapeToContext(ctx, arrow);
+    assert.equal(path2dConstructs, 4);
+    assert.ok(bezierOpsBuilt > opsAfterFirst);
+  } finally {
+    globalThis.Path2D = prevPath2D;
+  }
+
+  // Viewport culling accuracy
+  assert.equal(isRectIntersectingViewport({ x: 100, y: 100, width: 80, height: 80 }, 0, 0, 1280, 720), true);
+  assert.equal(isRectIntersectingViewport({ x: -120, y: 100, width: 100, height: 80 }, 0, 0, 1280, 720), false);
+  assert.equal(isRectIntersectingViewport({ x: 1400, y: 100, width: 100, height: 80 }, 0, 0, 1280, 720), false);
+  assert.equal(isRectIntersectingViewport({ x: 1260, y: 700, width: 80, height: 80 }, 0, 0, 1280, 720), true);
 });
