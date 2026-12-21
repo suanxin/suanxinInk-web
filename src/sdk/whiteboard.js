@@ -23,6 +23,8 @@ import {
   getCellWorldRect,
   getLineMidpoint,
   getShapeBounds,
+  getShapeVisualBounds,
+  isRectIntersectingViewport,
   hitTestArrayCell,
   hitTestMatrixCell,
   measureTextDimensions,
@@ -988,8 +990,16 @@ export class InfiniteWhiteboard {
       skipCell: activeEdit && activeEdit.mode === "cell" ? activeEdit : null
     };
 
-    // 1. Pasted images
+    // World-space viewport bounds with generous margin for rough overshoots & labels
+    const cullPad = Math.max(64, 48 / this.viewport.zoom);
+    const viewMinX = -this.viewport.offsetX / this.viewport.zoom - cullPad;
+    const viewMinY = -this.viewport.offsetY / this.viewport.zoom - cullPad;
+    const viewMaxX = (this.cssWidth - this.viewport.offsetX) / this.viewport.zoom + cullPad;
+    const viewMaxY = (this.cssHeight - this.viewport.offsetY) / this.viewport.zoom + cullPad;
+
+    // 1. Pasted images (viewport-culled)
     for (const img of this.images) {
+      if (!isRectIntersectingViewport(img, viewMinX, viewMinY, viewMaxX, viewMaxY)) continue;
       const bmp = this.bitmapCache.get(img.blobId);
       if (bmp) {
         ctx.drawImage(bmp, img.x, img.y, img.width, img.height);
@@ -1001,22 +1011,22 @@ export class InfiniteWhiteboard {
       }
     }
 
-    // 2. Shapes (non-line first, then lines so connectors sit cleanly)
+    // 2. Shapes (viewport-culled; non-line first, then lines so connectors sit cleanly)
     for (const sh of this.shapes) {
       if (sh.type === "line" || sh.type === "arrow") continue;
       if (sh.type === "web-card" && this.webCardCtrl.getActiveCardId() === sh.id) continue;
+      const vb = getShapeVisualBounds(sh);
+      if (!isRectIntersectingViewport(vb, viewMinX, viewMinY, viewMaxX, viewMaxY)) continue;
       renderShapeToContext(ctx, sh, renderOpts);
     }
     for (const sh of this.shapes) {
       if (sh.type !== "line" && sh.type !== "arrow") continue;
+      const vb = getShapeVisualBounds(sh);
+      if (!isRectIntersectingViewport(vb, viewMinX, viewMinY, viewMaxX, viewMaxY)) continue;
       renderShapeToContext(ctx, sh, renderOpts);
     }
 
     // 3. Committed strokes
-    const viewMinX = -this.viewport.offsetX / this.viewport.zoom - 64;
-    const viewMinY = -this.viewport.offsetY / this.viewport.zoom - 64;
-    const viewMaxX = (this.cssWidth - this.viewport.offsetX) / this.viewport.zoom + 64;
-    const viewMaxY = (this.cssHeight - this.viewport.offsetY) / this.viewport.zoom + 64;
 
     if (this.isGestureActive && this.strokes.length >= 250) {
       this.rebuildOverviewIfNeeded();
