@@ -3,33 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="dark">
   <title>算心墨迹 Web · Suanxin Ink — 零依赖 Web 教学批注与算法白板 SDK</title>
   <meta name="description" content="零依赖纯 ESM 的 Web 教学批注与算法白板 SDK：10 行代码为任意题库、文档站、网课页面加上网页跨分带批注、锁板无限白板与算法图元。">
   <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
   <style>
     :root {
-      --bg: #f8fafc;
-      --bg-paper: #ffffff;
-      --ink: #090d16;
-      --ink-2: #334155;
-      --muted: #64748b;
-      --border: rgba(15, 23, 42, 0.09);
-      --border-strong: rgba(15, 23, 42, 0.16);
-      --brand: #2563eb;
-      --brand-2: #1d4ed8;
-      --brand-glow: rgba(37, 99, 235, 0.14);
-      --brand-soft: #eff6ff;
-      --accent: #dc2626;
-      --dark: #0b1120;
-      --dark-2: #111827;
-      --dark-border: rgba(148, 163, 184, 0.18);
-      --radius-lg: 18px;
+      --bg: #05070e;
+      --bg-elev: #0b101c;
+      --bg-card: rgba(13, 18, 30, 0.78);
+      --ink: #f8fafc;
+      --ink-2: #cbd5e1;
+      --muted: #8b9bb4;
+      --border: rgba(255, 255, 255, 0.085);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --accent: #38bdf8;
+      --accent-2: #6366f1;
+      --brand: #3b82f6;
+      --brand-hover: #2563eb;
+      --emerald: #34d399;
+      --rose: #fb7185;
+      --radius-lg: 20px;
       --radius: 14px;
       --radius-sm: 10px;
-      --shadow-xs: 0 1px 2px rgba(9, 13, 22, 0.04);
-      --shadow-md: 0 14px 36px -14px rgba(9, 13, 22, 0.12), 0 2px 6px rgba(9, 13, 22, 0.04);
-      --shadow-stage: 0 32px 72px -24px rgba(9, 13, 22, 0.28), 0 8px 24px -8px rgba(9, 13, 22, 0.1);
     }
 
     * { box-sizing: border-box; }
@@ -49,7 +45,7 @@
       font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
     }
 
-    /* Exit floating pill when live playground is active */
+    /* Exit floating pill when live split playground is active */
     .playground-exit-bar {
       position: fixed;
       top: 14px;
@@ -60,17 +56,17 @@
       gap: 10px;
       padding: 6px 8px 6px 14px;
       border-radius: 999px;
-      background: rgba(11, 17, 32, 0.94);
-      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(11, 16, 28, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.35);
       color: #f8fafc;
       font-size: 13px;
-      box-shadow: 0 14px 34px rgba(9, 13, 22, 0.35);
-      backdrop-filter: blur(12px);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(14px);
     }
     .playground-exit-bar.is-open { display: flex; }
     .playground-exit-bar .dot {
-      width: 8px; height: 8px; border-radius: 50%; background: #22c55e;
-      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.26);
+      width: 8px; height: 8px; border-radius: 50%; background: var(--emerald);
+      box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.25);
     }
     .playground-exit-bar button {
       border: 0;
@@ -81,31 +77,31 @@
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
-      transition: background 0.15s ease;
     }
     .playground-exit-bar button:hover { background: #dc2626; }
 
-    /* Wrapper handed to mountSuanxinInk */
+    /* Host root handed to mountSuanxinInk */
     #landing-content {
       background: var(--bg);
       min-height: 100vh;
       overflow-x: clip;
+      position: relative;
     }
 
     .container {
-      max-width: 1120px;
+      max-width: 1140px;
       margin: 0 auto;
       padding: 0 24px;
     }
 
-    /* Top Nav */
+    /* Top Glass Navigation */
     .nav {
       position: sticky;
       top: 0;
       z-index: 30;
-      background: rgba(248, 250, 252, 0.82);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      background: rgba(5, 7, 14, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
       border-bottom: 1px solid var(--border);
     }
     .nav-inner {
@@ -127,36 +123,34 @@
       width: 32px;
       height: 32px;
       border-radius: 9px;
-      background: linear-gradient(145deg, #0f172a 0%, #1e3a8a 100%);
-      color: #fff;
+      background: linear-gradient(135deg, #38bdf8 0%, #3b82f6 52%, #6366f1 100%);
+      color: #05070e;
       display: grid;
       place-items: center;
       font-size: 15px;
-      font-weight: 700;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 4px 10px rgba(15, 23, 42, 0.18);
+      font-weight: 800;
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.45);
     }
     .brand-ver {
       font-size: 11px;
       font-weight: 600;
       padding: 2px 8px;
       border-radius: 999px;
-      background: rgba(37, 99, 235, 0.08);
-      color: var(--brand);
-      border: 1px solid rgba(37, 99, 235, 0.16);
+      background: rgba(56, 189, 248, 0.1);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.24);
       font-family: ui-monospace, SFMono-Regular, monospace;
     }
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 26px;
-      font-size: 14px;
+      gap: 28px;
+      font-size: 13.5px;
       font-weight: 500;
-      color: var(--ink-2);
+      color: var(--muted);
     }
-    .nav-links a {
-      transition: color 0.15s ease;
-    }
-    .nav-links a:hover { color: var(--brand); }
+    .nav-links a { transition: color 0.15s ease; }
+    .nav-links a:hover { color: var(--ink); }
     .nav-actions {
       display: flex;
       align-items: center;
@@ -175,62 +169,74 @@
       font-weight: 600;
       border: 1px solid transparent;
       cursor: pointer;
-      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      transition: transform 0.14s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
       white-space: nowrap;
     }
     .btn:active { transform: translateY(1px); }
     .btn-primary {
-      background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
-      color: #fff;
-      box-shadow: 0 1px 1px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.18), 0 8px 20px -6px rgba(37, 99, 235, 0.5);
+      background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
+      color: #05070e;
+      box-shadow: 0 1px 0 rgba(255,255,255,0.8) inset, 0 10px 28px -8px rgba(56, 189, 248, 0.45);
     }
     .btn-primary:hover {
-      background: linear-gradient(180deg, #1d4ed8 0%, #1e40af 100%);
-      box-shadow: 0 10px 24px -6px rgba(37, 99, 235, 0.56);
+      background: #ffffff;
+      box-shadow: 0 14px 34px -8px rgba(56, 189, 248, 0.62);
+    }
+    .btn-accent {
+      background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+      color: #ffffff;
+      border-color: rgba(147, 197, 253, 0.3);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 10px 28px -8px rgba(59, 130, 246, 0.55);
+    }
+    .btn-accent:hover {
+      background: linear-gradient(135deg, #1d4ed8 0%, #4338ca 100%);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 14px 32px -8px rgba(99, 102, 241, 0.68);
     }
     .btn-secondary {
-      background: var(--bg-paper);
+      background: rgba(255, 255, 255, 0.04);
       color: var(--ink);
       border-color: var(--border-strong);
-      box-shadow: var(--shadow-xs);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
     .btn-secondary:hover {
-      border-color: #94a3b8;
-      background: #f8fafc;
+      background: rgba(255, 255, 255, 0.09);
+      border-color: rgba(255, 255, 255, 0.26);
     }
-    .btn-dark {
-      background: #0f172a;
-      color: #f8fafc;
-      border-color: rgba(255,255,255,0.1);
-      box-shadow: 0 8px 20px -8px rgba(15, 23, 42, 0.45);
-    }
-    .btn-dark:hover { background: #1e293b; }
     .btn-ghost {
       background: transparent;
-      color: var(--ink-2);
+      color: var(--muted);
       padding: 7px 10px;
       font-size: 13px;
     }
-    .btn-ghost:hover { background: rgba(15, 23, 42, 0.05); color: var(--ink); }
+    .btn-ghost:hover { background: rgba(255, 255, 255, 0.06); color: var(--ink); }
     .btn-lg { padding: 12px 22px; font-size: 14.5px; border-radius: 11px; }
 
-    /* Hero with subtle whiteboard dot-matrix atmosphere */
+    /* Hero Atmosphere — Volumetric Sapphire Spotlight + Masked Architectural Grid */
     .hero-wrap {
       position: relative;
-      padding: 72px 0 48px;
-      background-image:
-        radial-gradient(60% 420px at 50% 0%, rgba(37, 99, 235, 0.09), transparent 72%),
-        radial-gradient(circle, rgba(15, 23, 42, 0.11) 1px, transparent 1px);
-      background-size: 100% 100%, 22px 22px;
-      background-position: top center, center;
-      border-bottom: 1px solid var(--border);
+      padding: 84px 0 64px;
+      overflow: hidden;
     }
-    .hero-wrap::after {
-      content: "";
+    .hero-aurora {
       position: absolute;
-      inset: auto 0 0 0;
-      height: 120px;
-      background: linear-gradient(180deg, rgba(248, 250, 252, 0) 0%, var(--bg) 100%);
+      inset: -140px 0 auto 0;
+      height: 620px;
+      background:
+        radial-gradient(46% 58% at 50% 18%, rgba(56, 189, 248, 0.16), transparent 72%),
+        radial-gradient(36% 48% at 68% 24%, rgba(99, 102, 241, 0.15), transparent 74%),
+        radial-gradient(32% 42% at 30% 26%, rgba(37, 99, 235, 0.12), transparent 74%);
+      pointer-events: none;
+      filter: blur(8px);
+    }
+    .hero-grid-bg {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+      background-size: 48px 48px;
+      -webkit-mask-image: radial-gradient(72% 62% at 50% 18%, #000 18%, transparent 82%);
+      mask-image: radial-gradient(72% 62% at 50% 18%, #000 18%, transparent 82%);
       pointer-events: none;
     }
     .hero {
@@ -241,117 +247,89 @@
     .hero-pill {
       display: inline-flex;
       align-items: center;
-      gap: 9px;
+      gap: 10px;
       padding: 5px 14px 5px 6px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.9);
-      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       font-size: 12.5px;
       font-weight: 500;
       color: var(--ink-2);
-      box-shadow: var(--shadow-xs);
-      margin-bottom: 22px;
-      backdrop-filter: blur(8px);
+      margin-bottom: 26px;
+      backdrop-filter: blur(10px);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }
     .hero-pill-badge {
       padding: 2px 9px;
       border-radius: 999px;
-      background: #0f172a;
-      color: #fff;
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      color: var(--accent);
       font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.01em;
+      font-weight: 700;
+      letter-spacing: 0.02em;
     }
     .hero h1 {
-      margin: 0 auto 18px;
-      max-width: 820px;
-      font-size: clamp(32px, 4.8vw, 54px);
+      margin: 0 auto 20px;
+      max-width: 880px;
+      font-size: clamp(34px, 5.2vw, 62px);
       font-weight: 800;
-      line-height: 1.12;
-      letter-spacing: -0.032em;
-      color: var(--ink);
+      line-height: 1.09;
+      letter-spacing: -0.036em;
+      background: linear-gradient(180deg, #ffffff 34%, #94a3b8 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
     }
     .hero h1 .hl {
-      background: linear-gradient(120deg, #1d4ed8 0%, #2563eb 55%, #0284c7 100%);
+      background: linear-gradient(120deg, #38bdf8 0%, #60a5fa 48%, #a5b4fc 100%);
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
     }
     .hero-sub {
-      margin: 0 auto 30px;
-      max-width: 670px;
+      margin: 0 auto 34px;
+      max-width: 680px;
       font-size: 16.5px;
-      line-height: 1.7;
-      color: var(--ink-2);
+      line-height: 1.72;
+      color: var(--muted);
     }
     .hero-cta {
       display: flex;
       justify-content: center;
       flex-wrap: wrap;
       gap: 12px;
-      margin-bottom: 28px;
+      margin-bottom: 48px;
     }
 
-    /* Metrics Strip */
-    .metrics-strip {
-      display: inline-flex;
-      justify-content: center;
-      flex-wrap: wrap;
-      gap: 8px 20px;
-      padding: 10px 18px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.85);
-      border: 1px solid var(--border);
-      font-size: 12.5px;
-      color: var(--muted);
-      backdrop-filter: blur(8px);
-      margin-bottom: 44px;
-    }
-    .metrics-strip span {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .metrics-strip b {
-      color: var(--ink);
-      font-weight: 700;
-    }
-    .metrics-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #22c55e;
-      display: inline-block;
-    }
-
-    /* Hero Product Stage — Realistic Split-Screen Showcase */
-    .stage-frame {
+    /* Hero Flagship Live Stage — Powered by real Rough.js Canvas */
+    .stage-outer {
       position: relative;
-      max-width: 1040px;
+      max-width: 1080px;
       margin: 0 auto;
-      border-radius: 18px;
-      background: var(--dark);
-      border: 1px solid rgba(15, 23, 42, 0.18);
-      box-shadow: var(--shadow-stage);
+      padding: 1px;
+      border-radius: 21px;
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.42) 0%, rgba(99, 102, 241, 0.22) 38%, rgba(255, 255, 255, 0.06) 100%);
+      box-shadow:
+        0 40px 100px -24px rgba(0, 0, 0, 0.85),
+        0 0 80px -28px rgba(56, 189, 248, 0.32);
+    }
+    .stage-frame {
+      border-radius: 20px;
+      background: #0a0f1c;
       overflow: hidden;
       text-align: left;
-      cursor: pointer;
-      transition: transform 0.22s ease, box-shadow 0.22s ease;
-    }
-    .stage-frame:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 38px 80px -24px rgba(9, 13, 22, 0.34), 0 10px 26px -8px rgba(37, 99, 235, 0.14);
     }
     .stage-chrome {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 10px 16px;
-      background: #0f172a;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+      padding: 11px 16px;
+      background: #0d1323;
+      border-bottom: 1px solid var(--border);
       font-size: 12px;
-      color: #94a3b8;
+      color: var(--muted);
     }
     .traffic-lights {
       display: flex;
@@ -359,53 +337,68 @@
       gap: 7px;
     }
     .traffic-lights i {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      display: block;
+      width: 10px; height: 10px; border-radius: 50%; display: block;
     }
     .tl-r { background: #ef4444; }
     .tl-y { background: #f59e0b; }
     .tl-g { background: #22c55e; }
     .stage-url {
-      flex: 1;
-      max-width: 420px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
       padding: 4px 12px;
       border-radius: 7px;
-      background: rgba(30, 41, 59, 0.9);
-      border: 1px solid rgba(148, 163, 184, 0.14);
-      color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      color: var(--ink-2);
       font-family: ui-monospace, SFMono-Regular, monospace;
       font-size: 11.5px;
-      text-align: center;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
     }
-    .stage-live-pill {
-      display: inline-flex;
+    .stage-url .live-dot {
+      width: 6px; height: 6px; border-radius: 50%; background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
+    }
+    .stage-actions {
+      display: flex;
       align-items: center;
-      gap: 6px;
-      padding: 4px 11px;
-      border-radius: 999px;
-      background: rgba(37, 99, 235, 0.18);
-      border: 1px solid rgba(96, 165, 250, 0.38);
-      color: #93c5fd;
+      gap: 8px;
+    }
+    .stage-mini-btn {
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--ink-2);
+      padding: 4px 10px;
+      border-radius: 7px;
       font-size: 11.5px;
       font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
     }
+    .stage-mini-btn:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+    .stage-launch-pill {
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .stage-launch-pill:hover { background: rgba(56, 189, 248, 0.26); color: #fff; }
+
     .stage-split {
       display: grid;
-      grid-template-columns: 0.92fr 1.08fr;
-      min-height: 360px;
+      grid-template-columns: 0.88fr 1.12fr;
+      min-height: 410px;
       position: relative;
-      background: #ffffff;
     }
     .stage-left {
       position: relative;
-      padding: 22px 24px 66px;
-      background: #ffffff;
-      border-right: 2px solid #cbd5e1;
+      padding: 24px 24px 68px;
+      background: linear-gradient(180deg, #0d1322 0%, #090e1a 100%);
+      border-right: 1px solid rgba(255, 255, 255, 0.1);
       overflow: hidden;
     }
     .stage-pane-tag {
@@ -416,38 +409,40 @@
       font-weight: 600;
       padding: 3px 9px;
       border-radius: 6px;
-      background: #f1f5f9;
-      color: #475569;
-      margin-bottom: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--ink-2);
+      margin-bottom: 14px;
     }
     .stage-prob-title {
       margin: 0 0 10px;
-      font-size: 16px;
+      font-size: 16.5px;
       font-weight: 700;
-      color: #0f172a;
+      color: #ffffff;
     }
     .stage-prob-text {
-      margin: 0 0 12px;
-      font-size: 13px;
-      color: #334155;
-      line-height: 1.75;
+      margin: 0 0 14px;
+      font-size: 13.5px;
+      color: var(--ink-2);
+      line-height: 1.8;
     }
     .hl-mark {
-      background: linear-gradient(180deg, transparent 22%, rgba(253, 224, 71, 0.68) 22%, rgba(253, 224, 71, 0.68) 92%, transparent 92%);
+      background: linear-gradient(180deg, transparent 16%, rgba(250, 204, 21, 0.28) 16%, rgba(250, 204, 21, 0.28) 92%, transparent 92%);
+      border-bottom: 2px solid rgba(250, 204, 21, 0.65);
       padding: 0 3px;
-      border-radius: 3px;
+      border-radius: 2px;
       font-weight: 600;
-      color: #0f172a;
+      color: #fef08a;
     }
     .stage-code-mini {
-      padding: 10px 12px;
-      border-radius: 8px;
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: rgba(5, 7, 14, 0.72);
+      border: 1px solid var(--border);
       font-family: ui-monospace, SFMono-Regular, monospace;
       font-size: 12px;
-      color: #0f172a;
-      position: relative;
+      color: #e2e8f0;
+      line-height: 1.7;
     }
     .stage-left-svg {
       position: absolute;
@@ -456,36 +451,67 @@
       height: 100%;
       pointer-events: none;
     }
+    @keyframes drawRough {
+      from { stroke-dashoffset: 380; }
+      to { stroke-dashoffset: 0; }
+    }
+    .rough-anim {
+      stroke-dasharray: 380;
+      stroke-dashoffset: 0;
+      animation: drawRough 1.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* Right Pane: Live Interactive HiDPI Rough Whiteboard Canvas */
     .stage-right {
       position: relative;
-      padding: 16px 20px 66px;
       background-color: #faf9f6;
-      background-image: radial-gradient(circle, rgba(100, 116, 139, 0.24) 1.15px, transparent 1.15px);
+      background-image: radial-gradient(circle, rgba(100, 116, 139, 0.25) 1.15px, transparent 1.15px);
       background-size: 20px 20px;
       overflow: hidden;
+      min-height: 410px;
     }
-    .stage-right-head {
+    .stage-right-hud {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      right: 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 6px;
+      pointer-events: none;
+      z-index: 3;
     }
-    .stage-lock-badge {
+    .stage-right-pill {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.86);
+      color: #f8fafc;
+      backdrop-filter: blur(8px);
+    }
+    .stage-draw-hint {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       font-size: 11px;
       font-weight: 600;
-      padding: 3px 9px;
+      padding: 4px 10px;
       border-radius: 999px;
-      background: rgba(37, 99, 235, 0.1);
+      background: rgba(37, 99, 235, 0.12);
+      border: 1px solid rgba(37, 99, 235, 0.28);
       color: #1d4ed8;
-      border: 1px solid rgba(37, 99, 235, 0.22);
     }
-    .stage-board-svg {
-      width: 100%;
-      height: 252px;
+    #hero-live-canvas {
       display: block;
+      width: 100%;
+      height: 100%;
+      min-height: 410px;
+      cursor: crosshair;
+      touch-action: none;
     }
     .stage-toolbar {
       position: absolute;
@@ -497,12 +523,13 @@
       gap: 4px;
       padding: 5px 8px;
       border-radius: 12px;
-      background: rgba(15, 23, 42, 0.92);
-      border: 1px solid rgba(148, 163, 184, 0.22);
-      box-shadow: 0 12px 28px rgba(9, 13, 22, 0.34);
-      backdrop-filter: blur(10px);
+      background: rgba(11, 16, 28, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(12px);
       white-space: nowrap;
       z-index: 4;
+      pointer-events: none;
     }
     .st-btn {
       padding: 4px 8px;
@@ -514,45 +541,63 @@
       align-items: center;
       gap: 4px;
     }
-    .st-btn.is-active {
-      background: #2563eb;
-      color: #fff;
+    .st-btn.is-active { background: #2563eb; color: #fff; }
+    .st-sep { width: 1px; height: 16px; background: rgba(148, 163, 184, 0.22); margin: 0 2px; }
+    .st-dot { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.65); }
+
+    /* Telemetry Strip */
+    .telemetry-wrap {
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.015);
     }
-    .st-sep {
-      width: 1px;
-      height: 16px;
-      background: rgba(148, 163, 184, 0.22);
-      margin: 0 2px;
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
-    .st-dot {
-      width: 11px;
-      height: 11px;
-      border-radius: 50%;
-      border: 1.5px solid rgba(255,255,255,0.6);
+    .telemetry-item {
+      padding: 28px 20px;
+      border-right: 1px solid var(--border);
+      text-align: center;
+    }
+    .telemetry-item:last-child { border-right: 0; }
+    .telemetry-num {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", monospace;
+      background: linear-gradient(180deg, #ffffff 30%, #93c5fd 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      line-height: 1.15;
+      margin-bottom: 6px;
+    }
+    .telemetry-label {
+      font-size: 13px;
+      color: var(--muted);
     }
 
     /* Section Headers */
-    section { padding: 56px 0; }
-    .section-head {
-      margin-bottom: 28px;
-    }
+    section { padding: 72px 0; }
+    .section-head { margin-bottom: 34px; }
     .section-eyebrow {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      font-size: 12px;
+      gap: 7px;
+      font-size: 11.5px;
       font-weight: 700;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.09em;
       text-transform: uppercase;
-      color: var(--brand);
-      margin-bottom: 8px;
+      color: var(--accent);
+      margin-bottom: 10px;
     }
     .section-head h2 {
-      margin: 0 0 8px;
-      font-size: clamp(23px, 3vw, 30px);
+      margin: 0 0 10px;
+      font-size: clamp(24px, 3.2vw, 34px);
       font-weight: 800;
-      letter-spacing: -0.025em;
-      color: var(--ink);
+      letter-spacing: -0.028em;
+      color: #ffffff;
     }
     .section-head p {
       margin: 0;
@@ -561,89 +606,100 @@
       max-width: 720px;
     }
 
-    /* Cards & Bento Grid */
-    .card {
-      background: var(--bg-paper);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow-xs);
-    }
-
+    /* Glassmorphic Spotlight Bento Grid */
     .bento-grid {
       display: grid;
       grid-template-columns: repeat(12, minmax(0, 1fr));
       gap: 16px;
     }
+    .card {
+      position: relative;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+    }
+    .spotlight-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), rgba(56, 189, 248, 0.11), transparent 62%);
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      pointer-events: none;
+    }
+    .spotlight-card:hover::before { opacity: 1; }
+    .spotlight-card:hover {
+      border-color: rgba(56, 189, 248, 0.28);
+    }
     .bento-card {
-      padding: 24px;
+      padding: 26px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+      transition: border-color 0.2s ease, transform 0.2s ease;
     }
-    .bento-card:hover {
-      border-color: rgba(37, 99, 235, 0.28);
-      box-shadow: var(--shadow-md);
-      transform: translateY(-1px);
-    }
+    .bento-card:hover { transform: translateY(-2px); }
     .span-7 { grid-column: span 7; }
     .span-6 { grid-column: span 6; }
     .span-5 { grid-column: span 5; }
     .span-4 { grid-column: span 4; }
 
     .bento-icon {
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
-      background: var(--brand-soft);
-      border: 1px solid rgba(37, 99, 235, 0.16);
-      color: var(--brand);
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      color: var(--accent);
       display: grid;
       place-items: center;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.12);
     }
     .bento-card h3 {
       margin: 0 0 8px;
-      font-size: 17px;
+      font-size: 17.5px;
       font-weight: 700;
       letter-spacing: -0.015em;
+      color: #ffffff;
     }
     .bento-card p {
       margin: 0;
       font-size: 14px;
       color: var(--muted);
-      line-height: 1.65;
+      line-height: 1.68;
     }
 
-    /* Mini architectural visuals inside Bento */
     .band-diagram {
-      margin-top: 18px;
-      padding: 12px 14px;
-      border-radius: 10px;
-      background: #f8fafc;
+      margin-top: 20px;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(5, 7, 14, 0.65);
       border: 1px solid var(--border);
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+      gap: 10px;
       font-family: ui-monospace, SFMono-Regular, monospace;
       font-size: 11.5px;
     }
     .band-slot {
-      padding: 8px 10px;
-      border-radius: 7px;
-      background: #fff;
-      border: 1px dashed rgba(37, 99, 235, 0.35);
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px dashed rgba(56, 189, 248, 0.34);
       color: var(--ink-2);
     }
     .band-slot strong {
       display: block;
-      color: var(--brand);
+      color: var(--accent);
       font-size: 11px;
       margin-bottom: 2px;
     }
 
     .chip-cloud {
-      margin-top: 16px;
+      margin-top: 18px;
       display: flex;
       flex-wrap: wrap;
       gap: 7px;
@@ -653,17 +709,17 @@
       font-weight: 600;
       padding: 4px 10px;
       border-radius: 7px;
-      background: #f8fafc;
+      background: rgba(255, 255, 255, 0.045);
       border: 1px solid var(--border-strong);
       color: var(--ink-2);
     }
     .mini-chip b {
-      color: var(--brand);
+      color: var(--accent);
       font-family: ui-monospace, SFMono-Regular, monospace;
-      margin-left: 3px;
+      margin-left: 4px;
     }
 
-    /* Interactive Playground Section */
+    /* Interactive Sandbox Section */
     .playground-grid {
       display: grid;
       grid-template-columns: 1.32fr 0.68fr;
@@ -671,10 +727,8 @@
       align-items: stretch;
     }
     .problem-card {
-      overflow: hidden;
       display: flex;
       flex-direction: column;
-      box-shadow: var(--shadow-md);
     }
     .problem-bar {
       display: flex;
@@ -683,27 +737,22 @@
       flex-wrap: wrap;
       gap: 10px;
       padding: 12px 16px;
-      background: var(--dark);
-      color: #f8fafc;
-      border-bottom: 1px solid var(--dark-border);
+      background: rgba(255, 255, 255, 0.03);
+      border-bottom: 1px solid var(--border);
     }
     .problem-bar-left {
       display: flex;
       align-items: center;
       gap: 10px;
       font-size: 12.5px;
-      color: #cbd5e1;
+      color: var(--ink-2);
       font-weight: 500;
     }
-    .problem-tabs {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
+    .problem-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
     .tab-btn {
-      border: 1px solid rgba(148, 163, 184, 0.22);
-      background: rgba(30, 41, 59, 0.85);
-      color: #cbd5e1;
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--ink-2);
       padding: 5px 12px;
       border-radius: 7px;
       font-size: 12px;
@@ -711,30 +760,34 @@
       cursor: pointer;
       transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     }
-    .tab-btn:hover { background: #334155; color: #fff; }
+    .tab-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
     .tab-btn.is-active {
       background: var(--brand);
-      border-color: #60a5fa;
+      border-color: rgba(147, 197, 253, 0.5);
       color: #fff;
     }
     .problem-body {
       padding: 24px 26px 26px;
       font-size: 14.5px;
+      color: var(--ink-2);
       flex: 1;
     }
-    .problem-body h3 { margin: 0 0 10px; font-size: 19px; letter-spacing: -0.015em; }
-    .problem-tags {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-      margin-bottom: 14px;
+    .problem-body h3 { margin: 0 0 10px; font-size: 19px; color: #fff; letter-spacing: -0.015em; }
+    .problem-body strong { color: #fff; }
+    .problem-body code {
+      background: rgba(56, 189, 248, 0.1);
+      color: #7dd3fc;
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-size: 13px;
     }
+    .problem-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
     .tag {
-      font-size: 12px;
-      font-weight: 500;
+      font-size: 11.5px;
+      font-weight: 600;
       padding: 2px 9px;
       border-radius: 6px;
-      background: #f1f5f9;
+      background: rgba(255, 255, 255, 0.05);
       color: var(--ink-2);
       border: 1px solid var(--border);
     }
@@ -742,38 +795,27 @@
       margin: 14px 0;
       padding: 13px 15px;
       border-radius: 10px;
-      background: #f8fafc;
-      border: 1px solid var(--border-strong);
+      background: rgba(5, 7, 14, 0.72);
+      border: 1px solid var(--border);
       font-size: 13px;
     }
-    .sample-box pre { margin: 6px 0 0; overflow-x: auto; color: #0f172a; }
+    .sample-box pre { margin: 6px 0 0; overflow-x: auto; color: #e2e8f0; }
 
     .challenge-card {
-      padding: 22px 22px 24px;
+      padding: 24px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
     }
-    .challenge-card h3 {
-      margin: 0 0 14px;
-      font-size: 16.5px;
-      font-weight: 700;
-    }
+    .challenge-card h3 { margin: 0 0 14px; font-size: 16.5px; font-weight: 700; color: #fff; }
     .challenge-list {
       margin: 0 0 18px;
       padding-left: 20px;
       font-size: 13.5px;
       color: var(--ink-2);
     }
-    .challenge-list li {
-      margin-bottom: 12px;
-      line-height: 1.6;
-    }
-    .challenge-list li::marker {
-      color: var(--brand);
-      font-weight: 700;
-    }
+    .challenge-list li { margin-bottom: 12px; line-height: 1.65; }
+    .challenge-list li::marker { color: var(--accent); font-weight: 700; }
     .kbd {
       display: inline-block;
       padding: 1px 6px;
@@ -781,19 +823,19 @@
       font-weight: 700;
       font-family: ui-monospace, SFMono-Regular, monospace;
       border-radius: 5px;
-      background: #fff;
-      border: 1px solid #cbd5e1;
-      box-shadow: 0 1px 0 #cbd5e1;
-      color: var(--ink);
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.14);
+      color: #fff;
     }
 
-    /* Developer Code Shell */
+    /* Developer Code Terminal */
     .code-shell {
       overflow: hidden;
       border-radius: var(--radius-lg);
-      border: 1px solid rgba(15, 23, 42, 0.2);
-      box-shadow: var(--shadow-md);
-      background: var(--dark);
+      border: 1px solid var(--border-strong);
+      background: #080c17;
+      box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.75);
     }
     .code-head {
       display: flex;
@@ -801,44 +843,37 @@
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 10px;
-      padding: 11px 16px;
-      background: #0f172a;
-      border-bottom: 1px solid var(--dark-border);
+      padding: 12px 16px;
+      background: rgba(255, 255, 255, 0.03);
+      border-bottom: 1px solid var(--border);
     }
-    .code-head-left {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      flex-wrap: wrap;
-    }
+    .code-head-left { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
     .code-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
     .copy-btn {
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      background: rgba(30, 41, 59, 0.9);
-      color: #e2e8f0;
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--ink-2);
       padding: 5px 12px;
       border-radius: 7px;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
-      transition: background 0.15s ease;
     }
-    .copy-btn:hover { background: #334155; }
+    .copy-btn:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
     .code-pre {
       margin: 0;
-      padding: 20px 22px;
-      background: var(--dark);
+      padding: 22px 24px;
       color: #e2e8f0;
       font-size: 13px;
-      line-height: 1.68;
+      line-height: 1.7;
       overflow-x: auto;
     }
     .tok-c { color: #64748b; }
-    .tok-k { color: #93c5fd; font-weight: 600; }
-    .tok-s { color: #86efac; }
+    .tok-k { color: #7dd3fc; font-weight: 600; }
+    .tok-s { color: #6ee7b7; }
     .tok-f { color: #fde68a; }
 
-    /* AI-Native Dark Architectural Banner */
+    /* AI-Native Flagship Banner */
     .ai-banner {
       position: relative;
       display: flex;
@@ -846,46 +881,42 @@
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 20px;
-      padding: 28px 30px;
+      padding: 32px 34px;
       background:
-        radial-gradient(500px 220px at 90% 10%, rgba(37, 99, 235, 0.24), transparent 70%),
-        linear-gradient(135deg, #0b1120 0%, #111827 100%);
-      border: 1px solid rgba(96, 165, 250, 0.26);
+        radial-gradient(480px 220px at 88% 12%, rgba(56, 189, 248, 0.2), transparent 72%),
+        radial-gradient(360px 200px at 14% 90%, rgba(99, 102, 241, 0.18), transparent 72%),
+        rgba(13, 18, 30, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.28);
       border-radius: var(--radius-lg);
-      color: #f8fafc;
-      box-shadow: var(--shadow-md);
-      overflow: hidden;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 24px 60px -24px rgba(0, 0, 0, 0.75);
     }
     .ai-banner-tag {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
       font-size: 11px;
       font-weight: 700;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.09em;
       text-transform: uppercase;
-      color: #93c5fd;
+      color: var(--accent);
       margin-bottom: 8px;
     }
     .ai-banner h3 {
       margin: 0 0 8px;
-      font-size: 20px;
-      font-weight: 700;
+      font-size: 21px;
+      font-weight: 800;
       letter-spacing: -0.02em;
       color: #ffffff;
     }
     .ai-banner p {
       margin: 0;
       font-size: 14px;
-      color: #cbd5e1;
+      color: var(--ink-2);
       max-width: 660px;
-      line-height: 1.65;
+      line-height: 1.68;
     }
 
     /* Footer */
     footer {
       margin-top: 24px;
-      padding: 32px 0 48px;
+      padding: 36px 0 54px;
       border-top: 1px solid var(--border);
       font-size: 13px;
       color: var(--muted);
@@ -897,27 +928,29 @@
       flex-wrap: wrap;
       gap: 14px;
     }
-    .footer-links { display: flex; gap: 20px; flex-wrap: wrap; font-weight: 500; }
-    .footer-links a:hover { color: var(--brand); }
+    .footer-links { display: flex; gap: 22px; flex-wrap: wrap; font-weight: 500; }
+    .footer-links a:hover { color: var(--ink); }
 
-    @media (max-width: 920px) {
+    @media (max-width: 960px) {
       .stage-split { grid-template-columns: 1fr; }
-      .stage-left { border-right: 0; border-bottom: 2px solid #cbd5e1; padding-bottom: 22px; }
+      .stage-left { border-right: 0; border-bottom: 1px solid var(--border); padding-bottom: 24px; }
       .playground-grid { grid-template-columns: 1fr; }
+      .telemetry-grid { grid-template-columns: repeat(2, 1fr); }
+      .telemetry-item:nth-child(2) { border-right: 0; }
+      .telemetry-item:nth-child(1), .telemetry-item:nth-child(2) { border-bottom: 1px solid var(--border); }
       .span-7, .span-6, .span-5, .span-4 { grid-column: span 12; }
       .nav-links { display: none; }
       .stage-toolbar { max-width: calc(100% - 16px); overflow-x: auto; }
     }
     @media (max-width: 600px) {
-      .hero-wrap { padding: 48px 0 36px; }
-      .metrics-strip { border-radius: 14px; }
+      .hero-wrap { padding: 54px 0 40px; }
       .band-diagram { grid-template-columns: 1fr; }
       .stage-url { display: none; }
     }
   </style>
 </head>
 <body>
-  <!-- Always above SDK shell when playground is mounted -->
+  <!-- Always above SDK shell when live split playground is mounted -->
   <div class="playground-exit-bar" id="playground-exit-bar" role="status" aria-live="polite">
     <span class="dot" aria-hidden="true"></span>
     <span data-i18n="exitHint">分屏批注试玩中（可直接在左侧画图、右侧演草）</span>
@@ -935,7 +968,7 @@
         </a>
         <nav class="nav-links" aria-label="主导航">
           <a href="#features" data-i18n="navFeatures">核心架构</a>
-          <a href="#playground" data-i18n="navTry">10 秒试玩</a>
+          <a href="#playground" data-i18n="navTry">分屏试玩</a>
           <a href="#quickstart" data-i18n="navStart">10 行接入</a>
           <a href="./board.html" data-i18n="navBoard">独立白板</a>
         </nav>
@@ -949,178 +982,136 @@
 
     <main id="top">
       <div class="hero-wrap">
+        <div class="hero-aurora" aria-hidden="true"></div>
+        <div class="hero-grid-bg" aria-hidden="true"></div>
+
         <div class="container hero">
           <div class="hero-pill">
             <span class="hero-pill-badge">Apache-2.0</span>
-            <span data-i18n="heroPill">专为算法教学、题库站与网课直播打造的 Web 批注白板引擎</span>
+            <span data-i18n="heroPill">零依赖纯 ESM · 为算法教学、题库站与网课直播打造的 Web 批注白板内核</span>
           </div>
           <h1 data-i18n-html="heroTitle">
             10 行代码，让任意网页拥有<br><span class="hl">分屏批注与算法教学白板</span>
           </h1>
           <p class="hero-sub" data-i18n="heroSub">
-            零运行时依赖、纯原生 ES Module。左侧网页跨分带 1:1 紧贴批注，右侧无限白板支持锁板跨题推导、拖拽数组/矩阵原位填数、图论节点吸附连线与桌面级手绘几何渲染。
+            左侧网页 1024px 跨分带 1:1 紧贴批注，右侧无限白板内置桌面级 Catmull-Rom 手绘引擎、拖拽数组/DP 矩阵、图论节点吸附连线与 Path2D 20× 缓存加速。
           </p>
           <div class="hero-cta">
             <button type="button" class="btn btn-primary btn-lg" data-launch-playground data-i18n="ctaTry">
-              立即在当前页开启分屏试玩
+              立即开启真实分屏试玩
             </button>
-            <a class="btn btn-dark btn-lg" href="./board.html" data-i18n="ctaBoard">
-              打开独立纯白板
+            <a class="btn btn-accent btn-lg" href="./board.html" data-i18n="ctaBoard">
+              打开独立纯白板 →
             </a>
             <a class="btn btn-secondary btn-lg" href="./docs/SDK-INTEGRATION-GUIDE.md" target="_blank" rel="noopener" data-i18n="ctaGuide">
               AI 接入文档
             </a>
           </div>
-          <div class="metrics-strip">
-            <span><b data-i18n="m1">0 依赖</b> Pure ESM</span>
-            <span><b>Shadow DOM</b> <span data-i18n="m2">样式零冲突</span></span>
-            <span><b>G01–G12</b> <span data-i18n="m3">算法教学图元</span></span>
-            <span><b>Catmull-Rom</b> <span data-i18n="m4">桌面级手绘质感</span></span>
-            <span><i class="metrics-dot"></i><b>59/59</b> <span data-i18n="m5">测试通过</span></span>
-          </div>
 
-          <!-- Split-Screen Teaching Stage Preview (Click anywhere to launch real playground) -->
-          <div class="stage-frame" data-launch-playground role="button" tabindex="0" aria-label="点击开启真实分屏试玩">
-            <div class="stage-chrome">
-              <div class="traffic-lights" aria-hidden="true">
-                <i class="tl-r"></i><i class="tl-y"></i><i class="tl-g"></i>
-              </div>
-              <div class="stage-url">suanxinink-web.pages.dev · Split Teaching Stage</div>
-              <span class="stage-live-pill" data-i18n="stageCta">点击直接体验真实分屏 →</span>
-            </div>
-
-            <div class="stage-split">
-              <!-- Left Pane: Webpage Annotation Preview -->
-              <div class="stage-left">
-                <span class="stage-pane-tag" data-i18n="stageLeftTag">左侧 · 网页 1:1 跨分带批注</span>
-                <div class="stage-prob-title">P1001 · 有序数组的首次出现位置</div>
-                <p class="stage-prob-text">
-                  给定长度为 <code>n</code> 的 <span class="hl-mark">非降序</span> 数组 <code>a[0..n-1]</code> 与目标值 <code>target</code>，请找出 <span class="hl-mark">第一次出现</span> 的下标。
-                </p>
-                <div class="stage-code-mini">
-                  a = [1, 2, 2, 2, 5, 8],&nbsp;&nbsp;target = <strong>2</strong><br>
-                  Output: <strong>1</strong> &nbsp;// r = mid 继续向左收缩
+          <!-- Flagship Live Split-Screen Stage (Right pane is a REAL Rough.js HiDPI Canvas!) -->
+          <div class="stage-outer">
+            <div class="stage-frame">
+              <div class="stage-chrome">
+                <div class="traffic-lights" aria-hidden="true">
+                  <i class="tl-r"></i><i class="tl-y"></i><i class="tl-g"></i>
                 </div>
-                <!-- Hand-drawn red rough ellipse + margin note SVG overlay -->
-                <svg class="stage-left-svg" viewBox="0 0 460 320" fill="none" aria-hidden="true">
-                  <!-- Rough double-stroke red ellipse circling target = 2 -->
-                  <path d="M 225 186 C 258 178, 302 180, 316 196 C 328 210, 304 226, 268 228 C 232 230, 200 218, 205 201 C 209 188, 224 185, 240 185" stroke="#dc2626" stroke-width="2.2" stroke-linecap="round"/>
-                  <path d="M 228 189 C 261 181, 300 183, 313 198 C 324 211, 298 224, 265 225 C 230 227, 204 216, 209 200 C 213 189, 228 187, 244 187" stroke="#dc2626" stroke-width="1.6" stroke-opacity="0.72" stroke-linecap="round"/>
-                  <!-- Curved arrow pointing to note -->
-                  <path d="M 294 228 C 314 244, 336 250, 356 247" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/>
-                  <path d="M 347 241 L 358 247 L 348 254" stroke="#dc2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                  <text x="364" y="252" fill="#dc2626" font-size="13" font-weight="700" font-family="ui-monospace, monospace">mid=2?</text>
-                </svg>
-              </div>
-
-              <!-- Right Pane: Infinite Dot-Grid Whiteboard Preview -->
-              <div class="stage-right">
-                <div class="stage-right-head">
-                  <span class="stage-pane-tag" style="margin-bottom:0;" data-i18n="stageRightTag">右侧 · 无限白板 &amp; 算法图元</span>
-                  <span class="stage-lock-badge" data-i18n="stageLock">🔒 锁板跨题推导</span>
+                <div class="stage-url">
+                  <span class="live-dot" aria-hidden="true"></span>
+                  <span>suanxinink-web.pages.dev · Live Rough Engine Stage</span>
                 </div>
-                <svg class="stage-board-svg" viewBox="0 0 520 250" fill="none" aria-hidden="true">
-                  <!-- Hand-drawn 6-cell Array (G06) -->
-                  <g stroke="#0f172a" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M 28 42 C 130 40, 260 43, 358 41 L 359 89 C 258 91, 132 88, 27 90 Z" fill="#ffffff" stroke-width="2.1"/>
-                    <path d="M 29 44 C 132 42, 261 44, 356 43 L 357 87 C 259 89, 130 87, 29 88 Z" stroke-width="1.2" stroke-opacity="0.55"/>
-                    <!-- Cell dividers -->
-                    <path d="M 83 42 L 82 89 M 138 41 L 139 89 M 193 42 L 192 89 M 248 41 L 249 89 M 303 42 L 302 89" stroke-width="1.8"/>
-                  </g>
-                  <!-- Highlighted mid cell [2] -->
-                  <rect x="139" y="43" width="53" height="45" fill="rgba(37, 99, 235, 0.12)" rx="2"/>
-                  <!-- Array indices -->
-                  <g fill="#64748b" font-size="11" font-family="ui-monospace, monospace" text-anchor="middle">
-                    <text x="55" y="33">0</text><text x="110" y="33">1</text><text x="165" y="33">2</text>
-                    <text x="220" y="33">3</text><text x="275" y="33">4</text><text x="330" y="33">5</text>
-                  </g>
-                  <!-- Array values -->
-                  <g fill="#0f172a" font-size="17" font-weight="700" font-family="ui-monospace, monospace" text-anchor="middle">
-                    <text x="55" y="72">1</text><text x="110" y="72">2</text><text x="165" y="72" fill="#1d4ed8">2</text>
-                    <text x="220" y="72">2</text><text x="275" y="72">5</text><text x="330" y="72">8</text>
-                  </g>
-                  <!-- Pointers l, mid, r -->
-                  <g stroke="#2563eb" stroke-width="2" stroke-linecap="round">
-                    <path d="M 55 118 L 55 96 M 49 103 L 55 95 L 61 103"/>
-                    <path d="M 165 118 L 165 96 M 159 103 L 165 95 L 171 103" stroke="#dc2626"/>
-                    <path d="M 330 118 L 330 96 M 324 103 L 330 95 L 336 103"/>
-                  </g>
-                  <g font-size="12" font-weight="700" font-family="ui-monospace, monospace" text-anchor="middle">
-                    <text x="55" y="133" fill="#2563eb">l</text>
-                    <text x="165" y="133" fill="#dc2626">mid → r=mid</text>
-                    <text x="330" y="133" fill="#2563eb">r</text>
-                  </g>
-
-                  <!-- Graph Nodes & Bound Rough Connectors (G08 / G05) -->
-                  <g>
-                    <!-- Curved bound arrows -->
-                    <path d="M 96 196 C 142 178, 186 178, 224 196" stroke="#0f172a" stroke-width="2.1" stroke-linecap="round"/>
-                    <path d="M 215 189 L 226 197 L 213 200" stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                    <rect x="148" y="167" width="24" height="17" rx="4" fill="#faf9f6"/>
-                    <text x="160" y="179" fill="#2563eb" font-size="11.5" font-weight="700" font-family="ui-monospace, monospace" text-anchor="middle">w=2</text>
-
-                    <path d="M 274 202 C 322 188, 366 188, 412 199" stroke="#0f172a" stroke-width="2.1" stroke-linecap="round"/>
-                    <path d="M 402 192 L 414 200 L 401 204" stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                    <rect x="332" y="176" width="24" height="17" rx="4" fill="#faf9f6"/>
-                    <text x="344" y="188" fill="#16a34a" font-size="11.5" font-weight="700" font-family="ui-monospace, monospace" text-anchor="middle">w=1</text>
-
-                    <!-- Node 1 -->
-                    <circle cx="72" cy="204" r="22" fill="#ffffff" stroke="#0f172a" stroke-width="2.2"/>
-                    <circle cx="72.8" cy="203.4" r="21.5" fill="none" stroke="#0f172a" stroke-width="1.2" stroke-opacity="0.55"/>
-                    <text x="72" y="210" fill="#0f172a" font-size="15" font-weight="700" text-anchor="middle">1</text>
-
-                    <!-- Node 2 (selected with blue ring) -->
-                    <circle cx="250" cy="204" r="26" fill="none" stroke="#2563eb" stroke-width="1.3" stroke-dasharray="4 3"/>
-                    <circle cx="250" cy="204" r="22" fill="#eff6ff" stroke="#2563eb" stroke-width="2.2"/>
-                    <text x="250" y="210" fill="#1d4ed8" font-size="15" font-weight="700" text-anchor="middle">2</text>
-
-                    <!-- Node 3 -->
-                    <circle cx="438" cy="204" r="22" fill="#ffffff" stroke="#0f172a" stroke-width="2.2"/>
-                    <circle cx="437.3" cy="204.7" r="21.4" fill="none" stroke="#0f172a" stroke-width="1.2" stroke-opacity="0.55"/>
-                    <text x="438" y="210" fill="#0f172a" font-size="15" font-weight="700" text-anchor="middle">3</text>
-                  </g>
-
-                  <!-- Step Badge -->
-                  <g>
-                    <circle cx="436" cy="54" r="15" fill="#dc2626"/>
-                    <text x="436" y="59" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">1</text>
-                    <text x="458" y="59" fill="#475569" font-size="12" font-weight="600">停顿规整</text>
-                  </g>
-                </svg>
+                <div class="stage-actions">
+                  <button type="button" class="stage-mini-btn" id="hero-reset-canvas" data-i18n="stageReset">重置画布</button>
+                  <button type="button" class="stage-launch-pill" data-launch-playground data-i18n="stageCta">展开全屏分屏 →</button>
+                </div>
               </div>
 
-              <!-- Realistic Floating Shadow-DOM Toolbar Mock -->
-              <div class="stage-toolbar" aria-hidden="true">
-                <span class="st-btn is-active">分屏</span>
-                <span class="st-btn">锁板</span>
-                <span class="st-sep"></span>
-                <span class="st-btn is-active">画笔 P</span>
-                <span class="st-btn">直线 L</span>
-                <span class="st-btn">箭头 A</span>
-                <span class="st-btn">数组 S</span>
-                <span class="st-btn">矩阵 G</span>
-                <span class="st-btn">图节点 N</span>
-                <span class="st-sep"></span>
-                <span class="st-dot" style="background:#dc2626;"></span>
-                <span class="st-dot" style="background:#2563eb;"></span>
-                <span class="st-dot" style="background:#16a34a;"></span>
+              <div class="stage-split">
+                <!-- Left Pane: Webpage Annotation Preview -->
+                <div class="stage-left">
+                  <span class="stage-pane-tag" data-i18n="stageLeftTag">左侧 · 网页 1:1 跨分带批注</span>
+                  <div class="stage-prob-title">P1001 · 有序数组的首次出现位置</div>
+                  <p class="stage-prob-text">
+                    给定长度为 <code>n</code> 的 <span class="hl-mark">非降序</span> 数组 <code>a[0..n-1]</code> 与目标值 <code>target</code>，请找出 <span class="hl-mark">第一次出现</span> 的下标。
+                  </p>
+                  <div class="stage-code-mini">
+                    a = [1, 2, 2, 2, 5, 8],&nbsp;&nbsp;target = <strong style="color:#fb7185;">2</strong><br>
+                    Output: <strong style="color:#34d399;">1</strong> &nbsp;<span style="color:#64748b;">// r = mid 继续向左收缩</span>
+                  </div>
+                  <svg class="stage-left-svg" viewBox="0 0 460 360" fill="none" aria-hidden="true">
+                    <path class="rough-anim" d="M 225 196 C 258 188, 304 190, 318 206 C 330 220, 304 236, 268 238 C 232 240, 200 228, 205 211 C 209 198, 224 195, 240 195" stroke="#fb7185" stroke-width="2.4" stroke-linecap="round"/>
+                    <path class="rough-anim" d="M 228 199 C 261 191, 300 193, 314 208 C 325 221, 298 234, 265 235 C 230 237, 204 226, 209 210 C 213 199, 228 197, 244 197" stroke="#fb7185" stroke-width="1.5" stroke-opacity="0.7" stroke-linecap="round"/>
+                    <path class="rough-anim" d="M 294 238 C 314 256, 336 262, 356 259" stroke="#38bdf8" stroke-width="2.1" stroke-linecap="round"/>
+                    <path class="rough-anim" d="M 347 253 L 358 259 L 348 266" stroke="#38bdf8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+                    <text x="364" y="264" fill="#38bdf8" font-size="13" font-weight="700" font-family="ui-monospace, monospace">r = mid</text>
+                  </svg>
+                </div>
+
+                <!-- Right Pane: REAL HiDPI Canvas driven by src/sdk/shapes.js + ink-recognizer.js -->
+                <div class="stage-right">
+                  <div class="stage-right-hud">
+                    <span class="stage-right-pill" data-i18n="stageRightTag">右侧 · 实时 Rough 引擎白板</span>
+                    <span class="stage-draw-hint" data-i18n="stageDrawHint">✎ 可直接在此试画（停顿 300ms 自动规整）</span>
+                  </div>
+                  <canvas id="hero-live-canvas"></canvas>
+                </div>
+
+                <!-- Realistic Floating Shadow-DOM Toolbar Mock -->
+                <div class="stage-toolbar" aria-hidden="true">
+                  <span class="st-btn is-active">分屏</span>
+                  <span class="st-btn">锁板</span>
+                  <span class="st-sep"></span>
+                  <span class="st-btn is-active">画笔 P</span>
+                  <span class="st-btn">直线 L</span>
+                  <span class="st-btn">箭头 A</span>
+                  <span class="st-btn">数组 S</span>
+                  <span class="st-btn">矩阵 G</span>
+                  <span class="st-btn">图节点 N</span>
+                  <span class="st-sep"></span>
+                  <span class="st-dot" style="background:#dc2626;"></span>
+                  <span class="st-dot" style="background:#2563eb;"></span>
+                  <span class="st-dot" style="background:#16a34a;"></span>
+                </div>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Bento Architecture Grid -->
+      <!-- Real Engineering Telemetry Bar -->
+      <div class="telemetry-wrap">
+        <div class="container">
+          <div class="telemetry-grid">
+            <div class="telemetry-item">
+              <div class="telemetry-num">0 KB</div>
+              <div class="telemetry-label" data-i18n="t1">第三方运行时依赖 · Pure ESM</div>
+            </div>
+            <div class="telemetry-item">
+              <div class="telemetry-num">0.56 ms</div>
+              <div class="telemetry-label" data-i18n="t2">500 手绘图形 Path2D 缓存重绘</div>
+            </div>
+            <div class="telemetry-item">
+              <div class="telemetry-num">0 Frame</div>
+              <div class="telemetry-label" data-i18n="t3">长网页 1024px 分带滚动重绘</div>
+            </div>
+            <div class="telemetry-item">
+              <div class="telemetry-num">60 / 60</div>
+              <div class="telemetry-label" data-i18n="t4">核心自动化测试全部通过</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Spotlight Bento Architecture Grid -->
       <section id="features">
         <div class="container">
           <div class="section-head">
-            <div class="section-eyebrow">Architecture &amp; Capabilities</div>
+            <div class="section-eyebrow">Architecture &amp; Engine</div>
             <h2 data-i18n="featTitle">为什么不是又一个普通白板？</h2>
             <p data-i18n="featSub">通用白板擅长独立画图，但缺少「网页 1:1 批注 + 分屏讲题 + 算法图元 + 数位板低延迟」的完整教学闭环。</p>
           </div>
 
           <div class="bento-grid">
-            <article class="card bento-card span-7">
+            <article class="card spotlight-card bento-card span-7">
               <div>
                 <div class="bento-icon" aria-hidden="true">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/></svg>
@@ -1135,7 +1126,7 @@
               </div>
             </article>
 
-            <article class="card bento-card span-5">
+            <article class="card spotlight-card bento-card span-5">
               <div>
                 <div class="bento-icon" aria-hidden="true">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M8.5 16.5L15.5 7.5"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
@@ -1153,47 +1144,47 @@
               </div>
             </article>
 
-            <article class="card bento-card span-4">
+            <article class="card spotlight-card bento-card span-4">
               <div>
                 <div class="bento-icon" aria-hidden="true">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
                 </div>
-                <h3 data-i18n="f7t">桌面级手绘几何引擎</h3>
-                <p data-i18n="f7d">完整移植桌面版 Rough 样条算法：动态采样 Catmull-Rom 转三次贝塞尔、长度自适应弯曲双描边，圆润自然不锯齿。</p>
+                <h3 data-i18n="f7t">桌面级 Rough 样条 + Path2D 加速</h3>
+                <p data-i18n="f7d">移植桌面版 Catmull-Rom 转三次贝塞尔与长度自适应双描边，配合 WeakMap Path2D 缓存与视口裁剪，500+ 图元依然丝滑。</p>
               </div>
             </article>
 
-            <article class="card bento-card span-4">
+            <article class="card spotlight-card bento-card span-4">
               <div>
                 <div class="bento-icon" aria-hidden="true">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                 </div>
                 <h3 data-i18n="f3t">URL 自动持久化 + 锁板跨题</h3>
-                <p data-i18n="f3d">自动拦截 SPA 路由按 URL 隔离 IndexedDB 存储，零业务耦合；支持注入 7 方法 storage 适配器对接云端 OSS/DB。</p>
+                <p data-i18n="f3d">自动拦截 SPA 路由按 URL 隔离 IndexedDB 存储，零业务耦合；支持注入 7 方法 storage 适配器轻松对接云端 OSS/DB。</p>
               </div>
             </article>
 
-            <article class="card bento-card span-4">
+            <article class="card spotlight-card bento-card span-4">
               <div>
                 <div class="bento-icon" aria-hidden="true">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
                 </div>
                 <h3 data-i18n="f4t">数位板与 OBS 直播优化</h3>
-                <p data-i18n="f4d">针对 Windows Ink 数位板实测设计指针守卫，防侧键冲突与零压丢笔；内置轻量 OBS 性能 HUD 监控帧率。</p>
+                <p data-i18n="f4d">针对 Windows Ink 数位板实测设计指针守卫，防侧键冲突与零压丢笔；内置轻量 OBS 性能 HUD 监控实时帧率。</p>
               </div>
             </article>
 
-            <article class="card bento-card span-6">
+            <article class="card spotlight-card bento-card span-6">
               <div>
                 <div class="bento-icon" aria-hidden="true">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                 </div>
                 <h3 data-i18n="f5t">无损 DOM 包裹 &amp; Shadow DOM 隔离</h3>
-                <p data-i18n="f5d">开启时将宿主节点无损移入分屏，调用 destroy() 精确归还原位；工具栏与倒计时封装在 Shadow DOM 内，与 Tailwind / Element UI 零样式冲突。</p>
+                <p data-i18n="f5d">开启时将宿主节点无损移入分屏，调用 destroy() 精确归还原位；悬浮工具栏与倒计时封装在 Shadow DOM，与 Tailwind / Element UI 零冲突。</p>
               </div>
             </article>
 
-            <article class="card bento-card span-6">
+            <article class="card spotlight-card bento-card span-6">
               <div>
                 <div class="bento-icon" aria-hidden="true">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
@@ -1206,11 +1197,11 @@
         </div>
       </section>
 
-      <!-- Live Interactive Playground -->
+      <!-- Live Interactive Split Playground -->
       <section id="playground">
         <div class="container">
           <div class="section-head">
-            <div class="section-eyebrow">Interactive Sandbox</div>
+            <div class="section-eyebrow">Interactive Split Sandbox</div>
             <h2 data-i18n="pgTitle">10 秒交互式试玩：把本页直接变成你的教学讲台</h2>
             <p data-i18n="pgSub">点击「开启分屏试玩」后，下面这道算法例题会无损进入左侧网页批注区，右侧展开无限白板；点击右上角退出按钮可随时无损还原。</p>
           </div>
@@ -1279,7 +1270,7 @@
         </div>
       </section>
 
-      <!-- AI-Native Integration Banner -->
+      <!-- AI-Native Flagship Banner -->
       <section style="padding-top: 12px;">
         <div class="container">
           <div class="ai-banner">
@@ -1298,7 +1289,7 @@
 
     <footer>
       <div class="container footer-inner">
-        <div><strong>Suanxin Ink Web（算心墨迹 Web）</strong> · Apache-2.0 License</div>
+        <div><strong style="color:#e2e8f0;">Suanxin Ink Web（算心墨迹 Web）</strong> · Apache-2.0 License</div>
         <div class="footer-links">
           <a href="./board.html">独立纯白板</a>
           <a href="./sdk-demo.html">SPA 演示页</a>
@@ -1312,7 +1303,205 @@
 
   <script type="module">
     import { mountSuanxinInk } from "./src/sdk/index.js";
+    import {
+      createArrayPrimitive,
+      createGraphNodePrimitive,
+      createLinePrimitive,
+      createStepBadgePrimitive,
+      renderShapeToContext
+    } from "./src/sdk/shapes.js";
+    import { recognizeInkShape } from "./src/sdk/ink-recognizer.js";
 
+    /* ------------------------------------------------------------
+     * 1. Interactive Spotlight Rim Hover on Bento Cards
+     * ------------------------------------------------------------ */
+    document.querySelectorAll(".spotlight-card").forEach((card) => {
+      card.addEventListener("pointermove", (e) => {
+        const r = card.getBoundingClientRect();
+        card.style.setProperty("--mx", `${e.clientX - r.left}px`);
+        card.style.setProperty("--my", `${e.clientY - r.top}px`);
+      });
+    });
+
+    /* ------------------------------------------------------------
+     * 2. Hero Live HiDPI Rough Whiteboard Canvas (Real Engine!)
+     * ------------------------------------------------------------ */
+    const heroCanvas = document.getElementById("hero-live-canvas");
+    const heroCtx = heroCanvas.getContext("2d");
+
+    function buildHeroDemoShapes() {
+      const arr = createArrayPrimitive(210, 96, ["1", "2", "2", "2", "5", "8"], "#0f172a");
+      arr.id = "hero_arr";
+
+      const pL = createLinePrimitive("arrow", 72, 168, 72, 132, "#2563eb", 2.3);
+      pL.id = "hero_pl";
+      const pMid = createLinePrimitive("arrow", 182, 168, 182, 132, "#dc2626", 2.5);
+      pMid.id = "hero_pmid";
+      const pR = createLinePrimitive("arrow", 348, 168, 348, 132, "#2563eb", 2.3);
+      pR.id = "hero_pr";
+
+      const n1 = createGraphNodePrimitive(102, 266, "1", "#0f172a", 2.5);
+      n1.id = "hero_n1";
+      const n2 = createGraphNodePrimitive(256, 266, "2", "#2563eb", 2.5);
+      n2.id = "hero_n2";
+      const n3 = createGraphNodePrimitive(416, 266, "3", "#0f172a", 2.5);
+      n3.id = "hero_n3";
+
+      const e12 = createLinePrimitive("arrow", 132, 256, 224, 256, "#0f172a", 2.3);
+      e12.id = "hero_e12";
+      e12.control = { x: 178, y: 222 };
+      e12.boundText = { text: "w=2", fontSize: 13 };
+
+      const e23 = createLinePrimitive("arrow", 286, 258, 384, 258, "#16a34a", 2.3);
+      e23.id = "hero_e23";
+      e23.control = { x: 335, y: 228 };
+      e23.boundText = { text: "w=1", fontSize: 13 };
+
+      const badge = createStepBadgePrimitive(444, 96, 1, "#dc2626");
+      badge.id = "hero_b1";
+
+      return [arr, pL, pMid, pR, n1, n2, n3, e12, e23, badge];
+    }
+
+    const heroBaseShapes = buildHeroDemoShapes();
+    let heroUserShapes = [];
+    let heroUserStrokes = [];
+    let heroActiveStroke = null;
+    let heroRecognized = null;
+    let heroHoldAnchor = null;
+    let heroHoldTimer = null;
+
+    function drawHeroCanvas() {
+      const rect = heroCanvas.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 10) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const pw = Math.round(rect.width * dpr);
+      const ph = Math.round(rect.height * dpr);
+      if (heroCanvas.width !== pw || heroCanvas.height !== ph) {
+        heroCanvas.width = pw;
+        heroCanvas.height = ph;
+      }
+
+      const scale = Math.min(rect.width / 540, rect.height / 370);
+      const ox = (rect.width - 540 * scale) * 0.5;
+      const oy = Math.max(24, (rect.height - 370 * scale) * 0.35);
+
+      heroCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      heroCtx.clearRect(0, 0, rect.width, rect.height);
+
+      // Base algorithm demo shapes (scaled to fit hero stage cleanly)
+      heroCtx.save();
+      heroCtx.translate(ox, oy);
+      heroCtx.scale(scale, scale);
+      for (const sh of heroBaseShapes) {
+        renderShapeToContext(heroCtx, sh);
+      }
+      // Pointer labels
+      heroCtx.font = '700 12.5px ui-monospace, SFMono-Regular, monospace';
+      heroCtx.textAlign = "center";
+      heroCtx.fillStyle = "#2563eb";
+      heroCtx.fillText("l", 72, 184);
+      heroCtx.fillStyle = "#dc2626";
+      heroCtx.fillText("mid → r=mid", 182, 184);
+      heroCtx.fillStyle = "#2563eb";
+      heroCtx.fillText("r", 348, 184);
+      heroCtx.restore();
+
+      // User interactive freehand strokes & auto-recognized Rough shapes (in canvas CSS coords)
+      const drawStroke = (pts, color) => {
+        if (!pts || pts.length < 2) return;
+        heroCtx.save();
+        heroCtx.strokeStyle = color;
+        heroCtx.lineWidth = 3;
+        heroCtx.lineCap = "round";
+        heroCtx.lineJoin = "round";
+        heroCtx.beginPath();
+        heroCtx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) heroCtx.lineTo(pts[i].x, pts[i].y);
+        heroCtx.stroke();
+        heroCtx.restore();
+      };
+
+      for (const st of heroUserStrokes) drawStroke(st.points, st.color);
+      for (const sh of heroUserShapes) renderShapeToContext(heroCtx, sh);
+      if (heroRecognized) {
+        renderShapeToContext(heroCtx, heroRecognized);
+      } else if (heroActiveStroke) {
+        drawStroke(heroActiveStroke.points, heroActiveStroke.color);
+      }
+    }
+
+    function clearHeroHoldTimer() {
+      if (heroHoldTimer) {
+        clearTimeout(heroHoldTimer);
+        heroHoldTimer = null;
+      }
+    }
+
+    heroCanvas.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      heroCanvas.setPointerCapture(e.pointerId);
+      const r = heroCanvas.getBoundingClientRect();
+      const pt = { x: e.clientX - r.left, y: e.clientY - r.top };
+      heroActiveStroke = { color: "#dc2626", points: [pt] };
+      heroRecognized = null;
+      heroHoldAnchor = pt;
+      clearHeroHoldTimer();
+      drawHeroCanvas();
+    });
+
+    heroCanvas.addEventListener("pointermove", (e) => {
+      if (!heroActiveStroke) return;
+      const r = heroCanvas.getBoundingClientRect();
+      const pt = { x: e.clientX - r.left, y: e.clientY - r.top };
+      heroActiveStroke.points.push(pt);
+
+      if (heroHoldAnchor && Math.hypot(pt.x - heroHoldAnchor.x, pt.y - heroHoldAnchor.y) > 6) {
+        heroHoldAnchor = pt;
+        heroRecognized = null;
+        clearHeroHoldTimer();
+        if (heroActiveStroke.points.length >= 3) {
+          heroHoldTimer = setTimeout(() => {
+            if (!heroActiveStroke) return;
+            const rec = recognizeInkShape(heroActiveStroke.points, { color: "#dc2626", strokeWidth: 2.6 });
+            if (rec) {
+              heroRecognized = rec;
+              drawHeroCanvas();
+            }
+          }, 300);
+        }
+      }
+      drawHeroCanvas();
+    });
+
+    const endHeroStroke = () => {
+      if (!heroActiveStroke) return;
+      clearHeroHoldTimer();
+      if (heroRecognized) {
+        heroUserShapes.push(heroRecognized);
+      } else if (heroActiveStroke.points.length >= 2) {
+        heroUserStrokes.push(heroActiveStroke);
+      }
+      heroActiveStroke = null;
+      heroRecognized = null;
+      heroHoldAnchor = null;
+      drawHeroCanvas();
+    };
+    heroCanvas.addEventListener("pointerup", endHeroStroke);
+    heroCanvas.addEventListener("pointercancel", endHeroStroke);
+
+    document.getElementById("hero-reset-canvas").addEventListener("click", () => {
+      heroUserShapes = [];
+      heroUserStrokes = [];
+      drawHeroCanvas();
+    });
+
+    new ResizeObserver(() => drawHeroCanvas()).observe(heroCanvas);
+    requestAnimationFrame(drawHeroCanvas);
+
+    /* ------------------------------------------------------------
+     * 3. SPA Problem Switcher, Code Tabs, i18n & Full Split Launch
+     * ------------------------------------------------------------ */
     const PROBLEMS = {
       "binary-search": {
         zh: `
@@ -1448,22 +1637,26 @@ onBeforeUnmount(() => ink?.destroy());
     const I18N = {
       zh: {
         brandName: "算心墨迹 Web",
-        navTry: "10 秒试玩",
+        navTry: "分屏试玩",
         navFeatures: "核心架构",
         navStart: "10 行接入",
         navBoard: "独立白板",
         navLaunch: "开启分屏试玩",
-        heroPill: "专为算法教学、题库站与网课直播打造的 Web 批注白板引擎",
+        heroPill: "零依赖纯 ESM · 为算法教学、题库站与网课直播打造的 Web 批注白板内核",
         heroTitle: '10 行代码，让任意网页拥有<br><span class="hl">分屏批注与算法教学白板</span>',
-        heroSub: "零运行时依赖、纯原生 ES Module。左侧网页跨分带 1:1 紧贴批注，右侧无限白板支持锁板跨题推导、拖拽数组/矩阵原位填数、图论节点吸附连线与桌面级手绘几何渲染。",
-        ctaTry: "立即在当前页开启分屏试玩",
-        ctaBoard: "打开独立纯白板",
+        heroSub: "左侧网页 1024px 跨分带 1:1 紧贴批注，右侧无限白板内置桌面级 Catmull-Rom 手绘引擎、拖拽数组/DP 矩阵、图论节点吸附连线与 Path2D 20× 缓存加速。",
+        ctaTry: "立即开启真实分屏试玩",
+        ctaBoard: "打开独立纯白板 →",
         ctaGuide: "AI 接入文档",
-        m1: "0 依赖", m2: "样式零冲突", m3: "算法教学图元", m4: "桌面级手绘质感", m5: "测试通过",
-        stageCta: "点击直接体验真实分屏 →",
+        stageReset: "重置画布",
+        stageCta: "展开全屏分屏 →",
         stageLeftTag: "左侧 · 网页 1:1 跨分带批注",
-        stageRightTag: "右侧 · 无限白板 & 算法图元",
-        stageLock: "🔒 锁板跨题推导",
+        stageRightTag: "右侧 · 实时 Rough 引擎白板",
+        stageDrawHint: "✎ 可直接在此试画（停顿 300ms 自动规整）",
+        t1: "第三方运行时依赖 · Pure ESM",
+        t2: "500 手绘图形 Path2D 缓存重绘",
+        t3: "长网页 1024px 分带滚动重绘",
+        t4: "核心自动化测试全部通过",
         pgTitle: "10 秒交互式试玩：把本页直接变成你的教学讲台",
         pgSub: "点击「开启分屏试玩」后，下面这道算法例题会无损进入左侧网页批注区，右侧展开无限白板；点击右上角退出按钮可随时无损还原。",
         demoBar: "模拟题库 SPA（切换题目测试 URL 独立持久化 & 锁板）",
@@ -1477,10 +1670,10 @@ onBeforeUnmount(() => ink?.destroy());
         featSub: "通用白板擅长独立画图，但缺少「网页 1:1 批注 + 分屏讲题 + 算法图元 + 数位板低延迟」的完整教学闭环。",
         f1t: "网页跨分带 1:1 批注", f1d: "1024px 纵向分带 Canvas 架构，长网页按需分配显存、滚轮滚动零重绘零漂移，锁定阅读宽度防止排版错位，支持跨分带手绘图形与临时墨迹。",
         f2t: "算法教学专属图元（G01–G12）", f2d: "拖拽拉出带下标数组与 DP 矩阵并原位填数、自增图论节点、吸附连线、300ms 停顿自动规整，以及 Ctrl 临时笔与 Alt 快速选中。",
-        f7t: "桌面级手绘几何引擎", f7d: "完整移植桌面版 Rough 样条算法：动态采样 Catmull-Rom 转三次贝塞尔、长度自适应弯曲双描边，圆润自然不锯齿。",
-        f3t: "URL 自动持久化 + 锁板跨题", f3d: "自动拦截 SPA 路由按 URL 隔离 IndexedDB 存储，零业务耦合；支持注入 7 方法 storage 适配器对接云端 OSS/DB。",
-        f4t: "数位板与 OBS 直播优化", f4d: "针对 Windows Ink 数位板实测设计指针守卫，防侧键冲突与零压丢笔；内置轻量 OBS 性能 HUD 监控帧率。",
-        f5t: "无损 DOM 包裹 & Shadow DOM 隔离", f5d: "开启时将宿主节点无损移入分屏，调用 destroy() 精确归还原位；工具栏与倒计时封装在 Shadow DOM 内，与 Tailwind / Element UI 零样式冲突。",
+        f7t: "桌面级 Rough 样条 + Path2D 加速", f7d: "移植桌面版 Catmull-Rom 转三次贝塞尔与长度自适应双描边，配合 WeakMap Path2D 缓存与视口裁剪，500+ 图元依然丝滑。",
+        f3t: "URL 自动持久化 + 锁板跨题", f3d: "自动拦截 SPA 路由按 URL 隔离 IndexedDB 存储，零业务耦合；支持注入 7 方法 storage 适配器轻松对接云端 OSS/DB。",
+        f4t: "数位板与 OBS 直播优化", f4d: "针对 Windows Ink 数位板实测设计指针守卫，防侧键冲突与零压丢笔；内置轻量 OBS 性能 HUD 监控实时帧率。",
+        f5t: "无损 DOM 包裹 & Shadow DOM 隔离", f5d: "开启时将宿主节点无损移入分屏，调用 destroy() 精确归还原位；悬浮工具栏与倒计时封装在 Shadow DOM，与 Tailwind / Element UI 零冲突。",
         f6t: "一套内核，三端形态统一", f6d: "同一套 18 模块零依赖纯 ESM 内核，同时驱动 Web 嵌入 SDK、独立纯白板（board.html）与 Chrome Manifest V3 侧边栏插件。",
         qsTitle: "10 行代码接入，支持一键同步上游更新",
         qsSub: "无需复制零散文件，直接通过 GitHub 依赖安装，上游修复 Bug 后一条命令即可升级。",
@@ -1497,17 +1690,21 @@ onBeforeUnmount(() => ink?.destroy());
         navStart: "Quick Start",
         navBoard: "Whiteboard",
         navLaunch: "Launch Split Demo",
-        heroPill: "Web Annotation & Algorithm Whiteboard SDK for Teaching & Live Streams",
+        heroPill: "Zero-Dependency Pure ESM · Web Annotation & Algorithm Whiteboard Engine",
         heroTitle: 'Add <span class="hl">Split Web Annotation &amp; Algorithm Whiteboard</span> in 10 Lines',
-        heroSub: "Zero runtime dependencies, pure ES Modules. Annotate long pages with 1:1 scroll lock on the left, teach on an infinite whiteboard with arrays, matrices, graph connectors, and desktop-grade rough geometry on the right.",
-        ctaTry: "Launch Live Split Playground Here",
-        ctaBoard: "Standalone Whiteboard",
+        heroSub: "1024px banded 1:1 web annotation on the left, infinite whiteboard on the right with desktop-grade Catmull-Rom rough splines, arrays/DP matrices, bound graph arrows, and 20× Path2D cache.",
+        ctaTry: "Launch Live Split Playground",
+        ctaBoard: "Standalone Whiteboard →",
         ctaGuide: "AI Integration Guide",
-        m1: "0 Deps", m2: "Style Isolated", m3: "Algorithm Primitives", m4: "Desktop Rough Engine", m5: "Tests Passing",
-        stageCta: "Click to Launch Live Split →",
+        stageReset: "Reset Canvas",
+        stageCta: "Launch Full Split →",
         stageLeftTag: "Left · 1:1 Banded Web Annotation",
-        stageRightTag: "Right · Infinite Algorithm Whiteboard",
-        stageLock: "🔒 Board-Lock Active",
+        stageRightTag: "Right · Live Rough Engine Canvas",
+        stageDrawHint: "✎ Draw right here (pause 300ms to auto-shape)",
+        t1: "Runtime Dependencies · Pure ESM",
+        t2: "500 Rough Shapes Path2D Cache Redraw",
+        t3: "Scroll Redraws on 1024px Banded Pages",
+        t4: "Automated Unit Tests Passing",
         pgTitle: "10-Second Live Playground: Turn This Page Into a Teaching Stage",
         pgSub: "Click Launch to wrap this page non-destructively into the left annotation pane with an infinite whiteboard on the right. Exit anytime to restore the DOM.",
         demoBar: "Simulated SPA Problem Switcher (Test URL Persistence & Board Lock)",
@@ -1521,7 +1718,7 @@ onBeforeUnmount(() => ink?.destroy());
         featSub: "General whiteboards excel at standalone drawing, but lack the web-annotation + split-screen + algorithm-primitive teaching loop.",
         f1t: "1:1 Banded Web Annotation", f1d: "1024px vertical Canvas bands allocate memory lazily on long pages with zero scroll redraws or drift, supporting cross-band rough shapes and temp ink.",
         f2t: "Algorithm Primitives (G01–G12)", f2d: "Drag-to-create indexed arrays and inline-editable DP matrices, auto-numbered graph nodes, bound arrows, 300ms hold-to-shape, Ctrl temp ink, and Alt quick-select.",
-        f7t: "Desktop-Grade Rough Geometry", f7d: "Faithful port of the desktop Rough spline engine: dynamic Catmull-Rom to cubic Bezier ellipses and length-adaptive bowing double-stroke lines.",
+        f7t: "Desktop Rough Splines + Path2D Cache", f7d: "Faithful Catmull-Rom cubic Bezier splines paired with WeakMap Path2D caching and viewport culling — smooth even at 500+ primitives.",
         f3t: "URL Persistence + Board Lock", f3d: "Zero business coupling via normalized URL IndexedDB keys, or plug in a 7-method storage adapter for cloud sync.",
         f4t: "Stylus & OBS Live Ready", f4d: "Battle-tested Windows Ink pointer guard prevents side-button conflicts and zero-pressure drops, paired with a lightweight OBS Perf HUD.",
         f5t: "Non-Destructive + Shadow DOM", f5d: "Moves your DOM node intact and restores it on destroy(); floating toolbar & timer live in Shadow DOM with zero CSS collisions.",
@@ -1651,14 +1848,6 @@ onBeforeUnmount(() => ink?.destroy());
 
     document.querySelectorAll("[data-launch-playground]").forEach((el) => {
       el.addEventListener("click", launchPlayground);
-      if (el.getAttribute("role") === "button") {
-        el.addEventListener("keydown", (e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            launchPlayground();
-          }
-        });
-      }
     });
     document.getElementById("exit-playground-btn").addEventListener("click", exitPlayground);
 
