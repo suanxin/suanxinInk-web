@@ -1,0 +1,32 @@
+<svg viewBox="0 0 256 256" width="256" height="256" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- suanxinInk 官方 Logo (工作室版 (Studio - 霓虹紫青)) -->
+  
+  <!-- 0. 圆角磁贴底板 -->
+  <rect x="14" y="14" width="228" height="228" rx="54" fill="#A855F7" stroke="#00E5FF" stroke-width="3" />
+
+  <!-- 1. 字母 i 的点 (右上墨滴) -->
+  <circle cx="172" cy="62" r="23.5" fill="#000000" />
+  <circle cx="172" cy="62" r="20" fill="#00E5FF" />
+
+  <!-- 2. 字母 i 的手写笔身 (斜放 45度，纯白笔身 + 笔尖) -->
+  <g id="pen-i">
+    <g transform="translate(128, 128) rotate(-45) translate(-128, -128)">
+      <!-- 笔黑边底层 -->
+      <rect x="107" y="65" width="42" height="98" rx="21" fill="#000000" />
+      <polygon points="107,163 149,163 128,206" fill="#000000" />
+      <!-- 纯白笔身主体 -->
+      <rect x="112" y="70" width="32" height="93" rx="16" fill="#FFFFFF" />
+      <polygon points="112,163 144,163 128,201" fill="#FFFFFF" />
+      <!-- 笔尖 -->
+      <polygon points="121,185 135,185 128,201" fill="#00E5FF" />
+    </g>
+  </g>
+
+  <!-- 3. 右下角 'nk' (小巧精致，与笔身保留独立间距) -->
+  <g id="text-nk" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 148 158 L 148 196 M 148 158 C 148 158 178 158 178 170 L 178 196" stroke="#000000" stroke-width="13" />
+    <path d="M 192 134 L 192 196 M 194 172 L 218 158 M 198 168 L 220 196" stroke="#000000" stroke-width="13" />
+    <path d="M 148 158 L 148 196 M 148 158 C 148 158 178 158 178 170 L 178 196" stroke="#00E5FF" stroke-width="9.5" />
+    <path d="M 192 134 L 192 196 M 194 172 L 218 158 M 198 168 L 220 196" stroke="#00E5FF" stroke-width="9.5" />
+  </g>
+</svg>
