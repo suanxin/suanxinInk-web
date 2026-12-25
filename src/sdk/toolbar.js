@@ -104,7 +104,7 @@ export function buildPenShellSvg(w, h, orientation = "horizontal", opts = {}) {
     nibRect = `<rect x="${width - nibTipWidth}" y="0" width="${nibTipWidth + 1}" height="${height}" fill="${nibColor}"/>`;
   }
 
-  return `<svg class="pen-shell-svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  return `<svg class="pen-shell-svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" preserveAspectRatio="none" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <defs><clipPath id="${clipId}"><path d="${bodyPath}"/></clipPath></defs>
     <path d="${bodyPath}" fill="${fillColor}"/>
     <g clip-path="url(#${clipId})">${nibRect}</g>
@@ -451,7 +451,7 @@ export class ShadowToolbar {
 
         /* 灵动笔型 (Pen Shell Mode) */
         .bar.mode-pen {
-          background: transparent; border-color: transparent; box-shadow: none;
+          background: transparent; border: none; box-shadow: none;
           backdrop-filter: none; overflow: visible;
           padding: 5px 40px 5px 8px;
           filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.22)) drop-shadow(0 10px 20px rgba(0, 0, 0, 0.24));
@@ -462,7 +462,7 @@ export class ShadowToolbar {
           max-height: none;
         }
         .bar.mode-pen.passthrough-amber {
-          border-color: transparent; box-shadow: none;
+          border: none; box-shadow: none;
         }
         .bar.mode-pen .drag-handle {
           width: 28px; height: 28px;
@@ -1007,12 +1007,13 @@ export class ShadowToolbar {
 
   updatePenShellSvg() {
     if (this.renderMode !== "pen" || !this.penShellLayerEl || this.collapsed) return;
-    const rect = this.barEl.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
+    const w = this.barEl.clientWidth || this.barEl.getBoundingClientRect().width;
+    const h = this.barEl.clientHeight || this.barEl.getBoundingClientRect().height;
+    if (!w || !h) return;
     const nibColor = this.isPassthroughWarn ? "#F59E0B" : this.activeInkColor;
     const strokeColor = this.isPassthroughWarn ? "#F59E0B" : "rgba(255, 255, 255, 0.16)";
     const strokeWidth = this.isPassthroughWarn ? 1.6 : 1.1;
-    this.penShellLayerEl.innerHTML = buildPenShellSvg(rect.width, rect.height, this.orientation, {
+    this.penShellLayerEl.innerHTML = buildPenShellSvg(w, h, this.orientation, {
       nibColor,
       strokeColor,
       strokeWidth

@@ -113,6 +113,7 @@ test("P5 buildPenShellSvg renders crisp horizontal and vertical pen silhouettes 
   assert.ok(hSvg.includes('fill="#1677FF"'));
   assert.ok(hSvg.includes('stroke="#F59E0B"'));
   assert.ok(hSvg.includes("clipPath"));
+  assert.ok(hSvg.includes('preserveAspectRatio="none"'));
 
   const vSvg = buildPenShellSvg(48, 500, "vertical", { nibColor: "#F59E0B" });
   assert.ok(vSvg.includes('viewBox="0 0 48 500"'));
