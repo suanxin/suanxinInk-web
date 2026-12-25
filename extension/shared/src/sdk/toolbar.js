@@ -758,7 +758,7 @@ export class ShadowToolbar {
           </button>
           <button class="dock-btn has-badge" id="web-annot-btn" data-act="toggleWebAnnot" title="网页批注开关 (Alt+W，关闭后左侧网页自由浏览点击，右侧白板照常书写)">
             ${ICONS.passthrough}
-            <span class="badge">页</span>
+            <span class="badge">注</span>
           </button>
           <button class="dock-btn has-badge" data-act="tool:browse" title="选择与框选移动图元 (V，任意工具下按住 Alt+左键也可临时选中)">
             ${ICONS.select}
