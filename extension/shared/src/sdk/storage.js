@@ -161,6 +161,7 @@ export class SdkDocumentStore {
 
     this.webStrokes = [];
     this.webShapes = [];
+    this.webScratchSaved = null;
     this.boardPages = [makeEmptyBoardPage(1)];
     this.activeBoardIndex = 0;
 
@@ -203,10 +204,11 @@ export class SdkDocumentStore {
 
   async persist() {
     const curExisting = await this.storage.getPage(this.currentUrlKey);
+    const persistWebStrokes = this.webScratchSaved ? this.webScratchSaved.webStrokes : this.webStrokes;
+    const persistWebShapes = this.webScratchSaved ? this.webScratchSaved.webShapes : this.webShapes;
     await this.storage.savePage(this.currentUrlKey, {
-      webStrokes: this.webStrokes,
-      webShapes: this.webShapes,
-      webShapes: this.webShapes,
+      webStrokes: persistWebStrokes,
+      webShapes: persistWebShapes,
       boardPages: this.whiteboardOwnerKey === this.currentUrlKey
         ? this.boardPages
         : (curExisting?.boardPages || [makeEmptyBoardPage(1)]),
@@ -230,6 +232,9 @@ export class SdkDocumentStore {
     const nextKey = normalizeUrlKey(nextUrl, this.normalizeOptions);
     if (nextKey === this.currentUrlKey) {
       return { switched: false, snapshot: this.getSnapshot() };
+    }
+    if (this.webScratchSaved) {
+      this.exitWebScratch();
     }
     await this.persist();
     this.currentUrlKey = nextKey;
@@ -256,6 +261,43 @@ export class SdkDocumentStore {
 
   setWhiteboardLocked(locked) {
     this.whiteboardLocked = Boolean(locked);
+  }
+
+  isWebScratchActive() {
+    return Boolean(this.webScratchSaved);
+  }
+
+  /**
+   * Enter an ephemeral webpage annotation scratch session (e.g. pane-contained fullscreen widget).
+   * Backs up current webpage annotations & undo stacks without touching the whiteboard.
+   */
+  enterWebScratch() {
+    if (this.webScratchSaved) return false;
+    this.webScratchSaved = {
+      webStrokes: structuredClone(this.webStrokes),
+      webShapes: structuredClone(this.webShapes),
+      webUndo: structuredClone(this.webUndo),
+      webRedo: structuredClone(this.webRedo)
+    };
+    this.webStrokes = [];
+    this.webShapes = [];
+    this.webUndo = [];
+    this.webRedo = [];
+    return true;
+  }
+
+  /**
+   * Exit ephemeral scratch session: discards temporary webpage annotations and restores the original page state.
+   */
+  exitWebScratch() {
+    if (!this.webScratchSaved) return false;
+    const saved = this.webScratchSaved;
+    this.webScratchSaved = null;
+    this.webStrokes = saved.webStrokes;
+    this.webShapes = saved.webShapes;
+    this.webUndo = saved.webUndo;
+    this.webRedo = saved.webRedo;
+    return true;
   }
 
   // --- Independent Undo / Redo for Webpage Annotations ---
@@ -366,6 +408,8 @@ export class SdkDocumentStore {
       whiteboardOwnerKey: this.whiteboardOwnerKey,
       whiteboardLocked: this.whiteboardLocked,
       webStrokes: this.webStrokes,
+      webShapes: this.webShapes,
+      webScratchActive: this.isWebScratchActive(),
       boardPages: this.boardPages,
       activeBoardIndex: this.activeBoardIndex,
       activeBoardPage: this.getActiveBoardPage(),
