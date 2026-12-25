@@ -65,7 +65,6 @@ export function buildPenShellSvg(w, h, orientation = "horizontal", opts = {}) {
   let bodyPath = "";
   let nibRect = "";
   let capSeam = "";
-  let ferruleLine = "";
 
   if (orientation === "vertical") {
     const nibLen = Math.min(38, Math.max(22, Math.round(height * 0.085)));
@@ -87,7 +86,6 @@ export function buildPenShellSvg(w, h, orientation = "horizontal", opts = {}) {
     const nibTipHeight = Math.round(rTip + 8);
     nibRect = `<rect x="0" y="${height - nibTipHeight}" width="${width}" height="${nibTipHeight + 1}" fill="${nibColor}"/>`;
     capSeam = `<line x1="6" y1="39.5" x2="${width - 6}" y2="39.5" stroke="${seamColor}" stroke-width="1"/>`;
-    ferruleLine = `<line x1="${pad + 3}" y1="${bodyEnd}" x2="${width - pad - 3}" y2="${bodyEnd}" stroke="${seamColor}" stroke-width="1"/>`;
   } else {
     const nibLen = Math.min(38, Math.max(22, Math.round(width * 0.085)));
     const bodyEnd = width - nibLen;
@@ -108,13 +106,12 @@ export function buildPenShellSvg(w, h, orientation = "horizontal", opts = {}) {
     const nibTipWidth = Math.round(rTip + 8);
     nibRect = `<rect x="${width - nibTipWidth}" y="0" width="${nibTipWidth + 1}" height="${height}" fill="${nibColor}"/>`;
     capSeam = `<line x1="39.5" y1="6" x2="39.5" y2="${height - 6}" stroke="${seamColor}" stroke-width="1"/>`;
-    ferruleLine = `<line x1="${bodyEnd}" y1="${pad + 3}" x2="${bodyEnd}" y2="${height - pad - 3}" stroke="${seamColor}" stroke-width="1"/>`;
   }
 
   return `<svg class="pen-shell-svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <defs><clipPath id="${clipId}"><path d="${bodyPath}"/></clipPath></defs>
     <path d="${bodyPath}" fill="${fillColor}"/>
-    <g clip-path="url(#${clipId})">${nibRect}${capSeam}${ferruleLine}</g>
+    <g clip-path="url(#${clipId})">${nibRect}${capSeam}</g>
     <path d="${bodyPath}" fill="none" stroke="${strokeColor}" stroke-width="${strokeWidth}"/>
   </svg>`;
 }
@@ -180,6 +177,51 @@ export function resolvePanelClickAction(state, targetName, now, hoverPromoteWind
     return "promote";
   }
   return "close";
+}
+
+/**
+ * Pure helper to anchor a popover directly above/below (horizontal) or beside (vertical)
+ * its own trigger button, clamped cleanly inside the viewport.
+ */
+export function computePopoverPosition(barRect, triggerRect, panelSize, viewport, orientation = "horizontal", opts = {}) {
+  const gap = opts.gap ?? 8;
+  const margin = opts.margin ?? 8;
+  const pw = Math.max(0, panelSize.width || 0);
+  const ph = Math.max(0, panelSize.height || 0);
+
+  if (orientation === "vertical") {
+    const trigCy = triggerRect.top + triggerRect.height / 2;
+    const idealTop = trigCy - ph / 2;
+    const maxTop = Math.max(margin, viewport.height - ph - margin);
+    const clampedTop = Math.max(margin, Math.min(maxTop, idealTop));
+    const relTop = Math.round(clampedTop - barRect.top);
+    const spaceLeft = barRect.left;
+    const spaceRight = viewport.width - barRect.right;
+    const openRight = spaceLeft < pw + gap + margin && spaceRight >= spaceLeft;
+    return {
+      placement: openRight ? "right" : "left",
+      top: relTop,
+      left: openRight ? Math.round(barRect.width + gap) : null,
+      right: openRight ? null : Math.round(barRect.width + gap),
+      bottom: null
+    };
+  }
+
+  const trigCx = triggerRect.left + triggerRect.width / 2;
+  const idealLeft = trigCx - pw / 2;
+  const maxLeft = Math.max(margin, viewport.width - pw - margin);
+  const clampedLeft = Math.max(margin, Math.min(maxLeft, idealLeft));
+  const relLeft = Math.round(clampedLeft - barRect.left);
+  const spaceAbove = barRect.top;
+  const spaceBelow = viewport.height - barRect.bottom;
+  const openBelow = spaceAbove < ph + gap + margin && spaceBelow > spaceAbove;
+  return {
+    placement: openBelow ? "bottom" : "top",
+    left: relLeft,
+    right: null,
+    top: openBelow ? Math.round(barRect.height + gap) : null,
+    bottom: openBelow ? null : Math.round(barRect.height + gap)
+  };
 }
 
 const BRAND_LOGO_SVG = `<svg class="brand-logo" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -373,11 +415,11 @@ export class ShadowToolbar {
 
         /* Popover Panels */
         .popover-stack {
-          display: flex; flex-direction: column; align-items: center; gap: 6px;
-          pointer-events: none;
+          display: contents;
         }
         .subbar {
-          display: none; align-items: center; gap: 4px; padding: 7px 9px;
+          display: none; position: absolute; z-index: 20;
+          align-items: center; gap: 4px; padding: 7px 9px;
           background: var(--sx-popover-bg); color: var(--sx-text-primary);
           border: 1px solid var(--sx-border-default); border-radius: 12px;
           box-shadow: var(--sx-shadow-popover); backdrop-filter: blur(10px);
@@ -401,7 +443,7 @@ export class ShadowToolbar {
           user-select: none; flex-wrap: nowrap; max-width: 97vw; overflow-x: auto;
           transition: border-color 0.16s ease, box-shadow 0.16s ease;
         }
-        .bar > *:not(.pen-shell-layer) { position: relative; z-index: 1; }
+        .bar > *:not(.pen-shell-layer):not(.pen-nib-grab) { position: relative; z-index: 1; }
         .wrap.vertical .bar {
           flex-direction: column; padding: 7px 5px; max-width: none; max-height: 94vh;
           overflow-x: visible; overflow-y: auto;
@@ -415,11 +457,11 @@ export class ShadowToolbar {
         .bar.mode-pen {
           background: transparent; border-color: transparent; box-shadow: none;
           backdrop-filter: none; overflow: visible;
-          padding: 5px 44px 5px 6px;
+          padding: 5px 40px 5px 5px;
           filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.22)) drop-shadow(0 10px 20px rgba(0, 0, 0, 0.24));
         }
         .wrap.vertical .bar.mode-pen {
-          padding: 6px 5px 42px 5px;
+          padding: 5px 5px 38px 5px;
         }
         .bar.mode-pen.passthrough-amber {
           border-color: transparent; box-shadow: none;
@@ -889,7 +931,10 @@ export class ShadowToolbar {
     };
     window.addEventListener("keydown", this.onDocKeyDown, true);
 
-    this.onWinResize = () => this.clampHostIntoViewport();
+    this.onWinResize = () => {
+      this.clampHostIntoViewport();
+      if (this.openPanelName) this.positionPanel(this.openPanelName);
+    };
     window.addEventListener("resize", this.onWinResize);
 
     this.bindPanelHoverGestures();
@@ -1049,7 +1094,28 @@ export class ShadowToolbar {
     this.openPanelName = name;
     this.panelOpenedBy = source;
     this.panelOpenedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
+    this.positionPanel(name);
     this.syncPanelTriggers();
+  }
+
+  positionPanel(name) {
+    const target = this.panels[name];
+    if (!target || !target.el.classList.contains("open")) return;
+    const barRect = this.wrapEl.getBoundingClientRect();
+    const triggerRect = target.trigger.getBoundingClientRect();
+    const panelRect = target.el.getBoundingClientRect();
+    if (!barRect.width || !barRect.height || !triggerRect.width) return;
+    const pos = computePopoverPosition(
+      barRect,
+      triggerRect,
+      { width: panelRect.width || target.el.offsetWidth, height: panelRect.height || target.el.offsetHeight },
+      { width: window.innerWidth, height: window.innerHeight },
+      this.orientation
+    );
+    target.el.style.left = pos.left !== null ? `${pos.left}px` : "auto";
+    target.el.style.right = pos.right !== null ? `${pos.right}px` : "auto";
+    target.el.style.top = pos.top !== null ? `${pos.top}px` : "auto";
+    target.el.style.bottom = pos.bottom !== null ? `${pos.bottom}px` : "auto";
   }
 
   togglePanel(name) {
@@ -1370,6 +1436,7 @@ export class ShadowToolbar {
     this.pageIndEl.textContent = pageStr;
     this.pageIndFullEl.textContent = `${state.activeBoardIndex + 1} / ${state.boardPageCount}`;
     this.zoomResetBtn.textContent = `${Math.round((state.zoom || 1) * 100)}%`;
+    if (this.openPanelName) this.positionPanel(this.openPanelName);
   }
 
   destroy() {
