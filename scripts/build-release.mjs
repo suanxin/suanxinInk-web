@@ -112,6 +112,7 @@ if (manifest.manifest_version !== 3) {
 
 const requiredFiles = [
   "manifest.json",
+  "icon.ico",
   "background.js",
   "content-loader.js",
   "content-main.js",
