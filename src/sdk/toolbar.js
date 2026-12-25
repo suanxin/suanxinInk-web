@@ -168,6 +168,7 @@ export class ShadowToolbar {
           <button data-act="mode:whiteboard" title="全屏纯白板">白板</button>
           <button data-act="swap" title="左右互换分屏">互换</button>
           <button data-act="lockBoard" title="切换网页 URL 时锁定白板不切换">锁板</button>
+          <button data-act="toggleWebAnnot" title="开关网页批注 (Alt+W，关闭后左侧网页自由浏览点击，右侧白板照常书写)">页注</button>
           <div class="sep"></div>
           <button data-act="tool:pen" title="画笔 (P，停顿自动规整，按住 Ctrl 为临时笔)">画笔</button>
           <button data-act="tool:highlighter" title="荧光笔 (H)">荧光</button>
@@ -306,6 +307,7 @@ export class ShadowToolbar {
     setActive("mode:whiteboard", state.mode === "whiteboard");
     setActive("swap", state.swapped);
     setActive("lockBoard", state.whiteboardLocked);
+    setActive("toggleWebAnnot", state.webAnnotationEnabled !== false);
     setActive("toggleHud", state.hudVisible);
 
     setActive("tool:pen", state.tool === "pen");
