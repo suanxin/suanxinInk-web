@@ -118,3 +118,33 @@ test("P5 buildPenShellSvg renders crisp horizontal and vertical pen silhouettes 
   assert.ok(vSvg.includes('viewBox="0 0 48 500"'));
   assert.ok(vSvg.includes('fill="#F59E0B"'));
 });
+
+import { shouldDismissPanelsForPath, resolvePanelClickAction } from "../src/sdk/toolbar.js";
+
+test("P5 shouldDismissPanelsForPath hides menus on blank area clicks and preserves open panel/trigger clicks", () => {
+  const penEl = { id: "pen-panel" };
+  const penTrigger = { id: "pen-combo" };
+  const shapeEl = { id: "shape-panel" };
+  const shapeTrigger = { id: "shape-combo" };
+  const blankCanvas = { id: "canvas" };
+  const barGap = { id: "bar" };
+  const panels = {
+    pen: { el: penEl, trigger: penTrigger },
+    shape: { el: shapeEl, trigger: shapeTrigger }
+  };
+
+  assert.equal(shouldDismissPanelsForPath([blankCanvas], panels, null), false);
+  assert.equal(shouldDismissPanelsForPath([blankCanvas], panels, "pen"), true);
+  assert.equal(shouldDismissPanelsForPath([barGap], panels, "pen"), true);
+  assert.equal(shouldDismissPanelsForPath([penEl, barGap], panels, "pen"), false);
+  assert.equal(shouldDismissPanelsForPath([penTrigger, barGap], panels, "pen"), false);
+  assert.equal(shouldDismissPanelsForPath([shapeTrigger, barGap], panels, "pen"), false);
+});
+
+test("P5 resolvePanelClickAction preserves click toggle and promotes freshly hover-opened menus", () => {
+  assert.equal(resolvePanelClickAction({ openPanelName: null, panelOpenedBy: null, panelOpenedAt: 0 }, "pen", 1000), "open");
+  assert.equal(resolvePanelClickAction({ openPanelName: "shape", panelOpenedBy: "hover", panelOpenedAt: 950 }, "pen", 1000), "open");
+  assert.equal(resolvePanelClickAction({ openPanelName: "pen", panelOpenedBy: "hover", panelOpenedAt: 900 }, "pen", 1050), "promote");
+  assert.equal(resolvePanelClickAction({ openPanelName: "pen", panelOpenedBy: "hover", panelOpenedAt: 500 }, "pen", 1050), "close");
+  assert.equal(resolvePanelClickAction({ openPanelName: "pen", panelOpenedBy: "click", panelOpenedAt: 1000 }, "pen", 1050), "close");
+});

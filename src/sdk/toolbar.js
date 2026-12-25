@@ -151,6 +151,37 @@ export function snapToolbarPosition(x, y, width, height, viewportW, viewportH, m
   return { left: Math.round(left), top: Math.round(top), edge };
 }
 
+/**
+ * Pure helper to determine whether a pointerdown event path should dismiss open toolbar panels.
+ * Returns true when clicking any blank area (page, canvas, transparent space around popover,
+ * toolbar gaps, or non-panel buttons) and false when clicking inside the open panel or any panel trigger.
+ */
+export function shouldDismissPanelsForPath(path, panels, openPanelName) {
+  if (!openPanelName) return false;
+  const openPanel = panels[openPanelName];
+  if (openPanel && (path.includes(openPanel.el) || path.includes(openPanel.trigger))) {
+    return false;
+  }
+  for (const panel of Object.values(panels)) {
+    if (path.includes(panel.trigger)) return false;
+  }
+  return true;
+}
+
+/**
+ * Pure helper to resolve a trigger click while supporting hover-opened panels:
+ * - Clicking a closed panel opens it pinned ("open").
+ * - Clicking a panel just opened by hover within the grace window pins it open ("promote") instead of flickering shut.
+ * - Otherwise toggles it closed ("close").
+ */
+export function resolvePanelClickAction(state, targetName, now, hoverPromoteWindowMs = 280) {
+  if (state.openPanelName !== targetName) return "open";
+  if (state.panelOpenedBy === "hover" && now - (state.panelOpenedAt || 0) <= hoverPromoteWindowMs) {
+    return "promote";
+  }
+  return "close";
+}
+
 const BRAND_LOGO_SVG = `<svg class="brand-logo" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <rect x="14" y="14" width="228" height="228" rx="54" fill="#A855F7" stroke="#00E5FF" stroke-width="6"/>
   <circle cx="172" cy="62" r="23.5" fill="#000000"/>
@@ -275,17 +306,24 @@ export class ShadowToolbar {
     this.singleClickTimer = null;
     this.lastToggleTs = 0;
     this.toastTimer = null;
+    this.openPanelName = null;
+    this.panelOpenedBy = null; // "hover" | "click" | null
+    this.panelOpenedAt = 0;
+    this.hoverOpenTimer = null;
+    this.hoverCloseTimer = null;
 
     this.hostEl = document.createElement("div");
     this.hostEl.className = "suanxin-ink-toolbar-host";
     this.hostEl.style.position = "fixed";
     this.hostEl.style.zIndex = "2147483000";
+    this.hostEl.style.pointerEvents = "none";
 
     this.shadow = this.hostEl.attachShadow({ mode: "open" });
     this.shadow.innerHTML = `
       <style>
         :host {
           all: initial;
+          pointer-events: none;
           --sx-dock-bg: rgba(19, 22, 30, 0.96);
           --sx-popover-bg: rgba(18, 21, 29, 0.98);
           --sx-surface-elevated: #191D27;
@@ -312,7 +350,7 @@ export class ShadowToolbar {
         * { box-sizing: border-box; }
         .wrap {
           display: flex; flex-direction: column; align-items: center; gap: 8px;
-          position: relative;
+          position: relative; pointer-events: none;
         }
         .wrap.vertical { flex-direction: row-reverse; align-items: center; }
         .wrap.vertical.dock-left { flex-direction: row; }
@@ -336,6 +374,7 @@ export class ShadowToolbar {
         /* Popover Panels */
         .popover-stack {
           display: flex; flex-direction: column; align-items: center; gap: 6px;
+          pointer-events: none;
         }
         .subbar {
           display: none; align-items: center; gap: 4px; padding: 7px 9px;
@@ -344,7 +383,7 @@ export class ShadowToolbar {
           box-shadow: var(--sx-shadow-popover); backdrop-filter: blur(10px);
           user-select: none; flex-wrap: wrap; max-width: min(92vw, 440px);
         }
-        .subbar.open { display: flex; }
+        .subbar.open { display: flex; pointer-events: auto; }
         .subbar.col { flex-direction: column; align-items: stretch; min-width: 170px; max-width: 268px; gap: 5px; }
         .sub-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
         .sub-row.spread { justify-content: space-between; }
@@ -354,7 +393,7 @@ export class ShadowToolbar {
 
         /* Primary Dock */
         .bar {
-          position: relative;
+          position: relative; pointer-events: auto;
           display: flex; align-items: center; gap: 3px; padding: 5px 7px;
           background: var(--sx-dock-bg); color: var(--sx-text-primary);
           border: 1px solid var(--sx-border-default); border-radius: 16px;
@@ -521,7 +560,7 @@ export class ShadowToolbar {
 
         /* Collapsed Floating Orb (42x42) */
         button.collapsed-btn {
-          width: 42px; height: 42px; padding: 0; border-radius: 999px;
+          width: 42px; height: 42px; padding: 0; border-radius: 999px; pointer-events: auto;
           background: var(--sx-dock-bg); border: 1.6px solid var(--orb-ring, #FF4D4F);
           box-shadow: var(--sx-shadow-dock), 0 0 0 2.5px var(--orb-glow, rgba(255, 77, 79, 0.24));
           display: inline-flex; align-items: center; justify-content: center;
@@ -678,7 +717,7 @@ export class ShadowToolbar {
           <div class="sep"></div>
 
           <!-- Group 2: Two-Stage Creation Tools -->
-          <button class="dock-btn has-badge" id="pen-combo" data-act="combo:pen" data-rclick="pen" title="笔类 (P/H/K，未激活点一次切回，再点或右键展开菜单)">
+          <button class="dock-btn has-badge" id="pen-combo" data-act="combo:pen" data-rclick="pen" title="笔类 (P/H/K，悬停显示菜单，点击切回或切换菜单)">
             <span id="pen-icon">${ICONS.pen}</span>
             <span class="badge" id="pen-badge">P</span>
             <span class="sub-dot"></span>
@@ -687,12 +726,12 @@ export class ShadowToolbar {
             ${ICONS.eraser}
             <span class="badge">E</span>
           </button>
-          <button class="dock-btn has-badge" id="shape-combo" data-act="combo:shape" data-rclick="shape" title="几何与文字 (R/O/A/L/D/T，未激活点一次切回，再点或右键展开菜单)">
+          <button class="dock-btn has-badge" id="shape-combo" data-act="combo:shape" data-rclick="shape" title="几何与文字 (R/O/A/L/D/T，悬停显示菜单，点击切回或切换菜单)">
             <span id="shape-icon">${ICONS.rect}</span>
             <span class="badge" id="shape-badge">R</span>
             <span class="sub-dot"></span>
           </button>
-          <button class="dock-btn has-badge" id="algo-combo" data-act="combo:algo" data-rclick="algo" title="算法教具 (数组 S / 矩阵 G / 图节点 N，再点或右键展开菜单)">
+          <button class="dock-btn has-badge" id="algo-combo" data-act="combo:algo" data-rclick="algo" title="算法教具 (数组 S / 矩阵 G / 图节点 N，悬停显示菜单，点击切回或切换菜单)">
             <span id="algo-icon">${ICONS.array}</span>
             <span class="badge" id="algo-badge">S</span>
             <span class="sub-dot"></span>
@@ -833,14 +872,27 @@ export class ShadowToolbar {
     });
 
     this.onDocPointerDown = (e) => {
-      if (e.composedPath && e.composedPath().includes(this.hostEl)) return;
-      this.closeAllPanels();
+      const path = typeof e.composedPath === "function" ? e.composedPath() : [e.target];
+      if (shouldDismissPanelsForPath(path, this.panels, this.openPanelName)) {
+        this.closeAllPanels();
+      }
     };
     window.addEventListener("pointerdown", this.onDocPointerDown, true);
+
+    this.onWinBlur = () => this.closeAllPanels();
+    window.addEventListener("blur", this.onWinBlur);
+
+    this.onDocKeyDown = (e) => {
+      if (e.key === "Escape" && this.openPanelName) {
+        this.closeAllPanels();
+      }
+    };
+    window.addEventListener("keydown", this.onDocKeyDown, true);
 
     this.onWinResize = () => this.clampHostIntoViewport();
     window.addEventListener("resize", this.onWinResize);
 
+    this.bindPanelHoverGestures();
     this.bindLogoAndOrbGestures();
     document.body.appendChild(this.hostEl);
     this.applyRenderMode(false);
@@ -935,21 +987,103 @@ export class ShadowToolbar {
     this.hostEl.style.top = `${Math.round(top)}px`;
   }
 
-  togglePanel(name) {
-    const target = this.panels[name];
-    if (!target) return;
-    const willOpen = !target.el.classList.contains("open");
-    this.closeAllPanels();
-    if (willOpen) {
-      target.el.classList.add("open");
+  bindPanelHoverGestures() {
+    const HOVER_OPEN_DELAY_MS = 90;
+    for (const [name, panel] of Object.entries(this.panels)) {
+      panel.trigger.addEventListener("pointerenter", (e) => {
+        if (e.pointerType === "touch" || this.collapsed || this.dragState?.moved) return;
+        clearTimeout(this.hoverCloseTimer);
+        clearTimeout(this.hoverOpenTimer);
+        if (this.openPanelName === name) return;
+        if (this.openPanelName) {
+          this.openPanel(name, "hover");
+        } else {
+          this.hoverOpenTimer = setTimeout(() => {
+            if (!this.collapsed && !this.dragState?.moved) {
+              this.openPanel(name, "hover");
+            }
+          }, HOVER_OPEN_DELAY_MS);
+        }
+      });
+
+      panel.trigger.addEventListener("pointerleave", (e) => {
+        if (e.pointerType === "touch") return;
+        clearTimeout(this.hoverOpenTimer);
+        if (this.openPanelName === name && this.panelOpenedBy === "hover") {
+          this.scheduleHoverClose();
+        }
+      });
+
+      panel.el.addEventListener("pointerenter", (e) => {
+        if (e.pointerType === "touch") return;
+        clearTimeout(this.hoverCloseTimer);
+      });
+
+      panel.el.addEventListener("pointerleave", (e) => {
+        if (e.pointerType === "touch") return;
+        if (this.openPanelName === name && this.panelOpenedBy === "hover") {
+          this.scheduleHoverClose();
+        }
+      });
     }
-    this.syncPanelTriggers();
   }
 
-  closeAllPanels() {
+  scheduleHoverClose(delayMs = 220) {
+    clearTimeout(this.hoverCloseTimer);
+    this.hoverCloseTimer = setTimeout(() => {
+      if (this.panelOpenedBy === "hover") {
+        this.closeAllPanels();
+      }
+    }, delayMs);
+  }
+
+  openPanel(name, source = "click") {
+    const target = this.panels[name];
+    if (!target) return;
+    clearTimeout(this.hoverOpenTimer);
+    clearTimeout(this.hoverCloseTimer);
     for (const p of Object.values(this.panels)) {
       p.el.classList.remove("open");
     }
+    target.el.classList.add("open");
+    this.openPanelName = name;
+    this.panelOpenedBy = source;
+    this.panelOpenedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
+    this.syncPanelTriggers();
+  }
+
+  togglePanel(name) {
+    const target = this.panels[name];
+    if (!target) return;
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    const action = resolvePanelClickAction(
+      {
+        openPanelName: this.openPanelName,
+        panelOpenedBy: this.panelOpenedBy,
+        panelOpenedAt: this.panelOpenedAt
+      },
+      name,
+      now
+    );
+    if (action === "open") {
+      this.openPanel(name, "click");
+    } else if (action === "promote") {
+      this.panelOpenedBy = "click";
+      clearTimeout(this.hoverCloseTimer);
+    } else {
+      this.closeAllPanels();
+    }
+  }
+
+  closeAllPanels() {
+    clearTimeout(this.hoverOpenTimer);
+    clearTimeout(this.hoverCloseTimer);
+    for (const p of Object.values(this.panels)) {
+      p.el.classList.remove("open");
+    }
+    this.openPanelName = null;
+    this.panelOpenedBy = null;
+    this.panelOpenedAt = 0;
     this.syncPanelTriggers();
   }
 
@@ -1241,8 +1375,12 @@ export class ShadowToolbar {
   destroy() {
     clearTimeout(this.toastTimer);
     clearTimeout(this.singleClickTimer);
+    clearTimeout(this.hoverOpenTimer);
+    clearTimeout(this.hoverCloseTimer);
     if (this.barResizeObs) this.barResizeObs.disconnect();
     window.removeEventListener("pointerdown", this.onDocPointerDown, true);
+    window.removeEventListener("blur", this.onWinBlur);
+    window.removeEventListener("keydown", this.onDocKeyDown, true);
     window.removeEventListener("resize", this.onWinResize);
     this.hostEl.remove();
   }
