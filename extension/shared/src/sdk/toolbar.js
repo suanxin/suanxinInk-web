@@ -55,7 +55,6 @@ export function buildPenShellSvg(w, h, orientation = "horizontal", opts = {}) {
   const nibColor = opts.nibColor || "#FF4D4F";
   const strokeColor = opts.strokeColor || "rgba(255, 255, 255, 0.16)";
   const strokeWidth = opts.strokeWidth || 1.1;
-  const seamColor = opts.seamColor || "rgba(255, 255, 255, 0.11)";
   const clipId = opts.clipId || "sx-pen-clip";
 
   const pad = 1;
@@ -64,7 +63,6 @@ export function buildPenShellSvg(w, h, orientation = "horizontal", opts = {}) {
 
   let bodyPath = "";
   let nibRect = "";
-  let capSeam = "";
 
   if (orientation === "vertical") {
     const nibLen = Math.min(38, Math.max(22, Math.round(height * 0.085)));
@@ -85,7 +83,6 @@ export function buildPenShellSvg(w, h, orientation = "horizontal", opts = {}) {
     ].join(" ");
     const nibTipHeight = Math.round(rTip + 8);
     nibRect = `<rect x="0" y="${height - nibTipHeight}" width="${width}" height="${nibTipHeight + 1}" fill="${nibColor}"/>`;
-    capSeam = `<line x1="6" y1="39.5" x2="${width - 6}" y2="39.5" stroke="${seamColor}" stroke-width="1"/>`;
   } else {
     const nibLen = Math.min(38, Math.max(22, Math.round(width * 0.085)));
     const bodyEnd = width - nibLen;
@@ -105,13 +102,12 @@ export function buildPenShellSvg(w, h, orientation = "horizontal", opts = {}) {
     ].join(" ");
     const nibTipWidth = Math.round(rTip + 8);
     nibRect = `<rect x="${width - nibTipWidth}" y="0" width="${nibTipWidth + 1}" height="${height}" fill="${nibColor}"/>`;
-    capSeam = `<line x1="39.5" y1="6" x2="39.5" y2="${height - 6}" stroke="${seamColor}" stroke-width="1"/>`;
   }
 
   return `<svg class="pen-shell-svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <defs><clipPath id="${clipId}"><path d="${bodyPath}"/></clipPath></defs>
     <path d="${bodyPath}" fill="${fillColor}"/>
-    <g clip-path="url(#${clipId})">${nibRect}${capSeam}</g>
+    <g clip-path="url(#${clipId})">${nibRect}</g>
     <path d="${bodyPath}" fill="none" stroke="${strokeColor}" stroke-width="${strokeWidth}"/>
   </svg>`;
 }
@@ -457,17 +453,26 @@ export class ShadowToolbar {
         .bar.mode-pen {
           background: transparent; border-color: transparent; box-shadow: none;
           backdrop-filter: none; overflow: visible;
-          padding: 5px 40px 5px 5px;
+          padding: 5px 40px 5px 10px;
           filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.22)) drop-shadow(0 10px 20px rgba(0, 0, 0, 0.24));
         }
         .wrap.vertical .bar.mode-pen {
-          padding: 5px 5px 38px 5px;
+          padding: 10px 5px 40px 5px;
+          overflow: visible;
+          max-height: none;
         }
         .bar.mode-pen.passthrough-amber {
           border-color: transparent; box-shadow: none;
         }
-        .bar.mode-pen .drag-handle { margin-right: 6px; }
-        .wrap.vertical .bar.mode-pen .drag-handle { margin-right: 0; margin-bottom: 6px; }
+        .cap-sep {
+          display: none; flex-shrink: 0; background: rgba(255, 255, 255, 0.14);
+        }
+        .bar.mode-pen .cap-sep {
+          display: block; width: 1px; height: 28px; margin: 0 7px 0 5px;
+        }
+        .wrap.vertical .bar.mode-pen .cap-sep {
+          width: 30px; height: 1px; margin: 6px 0 8px 0;
+        }
         .pen-shell-layer {
           position: absolute; inset: 0; pointer-events: none; z-index: 0;
         }
@@ -740,6 +745,7 @@ export class ShadowToolbar {
           <div class="pen-shell-layer" id="pen-shell-layer"></div>
           <span class="pen-nib-grab" id="pen-nib-grab" title="拖拽笔尖移动工具栏 · 单击收起 · 双击切换横/纵向"></span>
           <span class="drag-handle" id="drag-handle" title="拖拽移动 · 单击收起 · 双击切换横/纵向" aria-label="算心墨迹拖拽区">${BRAND_LOGO_SVG}</span>
+          <div class="cap-sep" aria-hidden="true"></div>
 
           <!-- Group 1: Mode, Passthrough & Select -->
           <button class="dock-btn has-badge" id="mode-trigger" data-act="togglePanel:layout" title="视图布局（网页 / 分屏 / 白板 / 左右互换 / 锁板）">
