@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark">
   <title>算心墨迹 Web · Suanxin Ink — 零依赖 Web 教学批注与算法白板 SDK</title>
   <meta name="description" content="零依赖纯 ESM 的 Web 教学批注与算法白板 SDK：10 行代码为任意题库、文档站、网课页面加上网页跨分带批注、锁板无限白板与算法图元。">
-  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="./assets/icon.ico" type="image/x-icon">
   <style>
     :root {
       --bg: #05070e;
@@ -122,14 +122,10 @@
     .brand-mark {
       width: 32px;
       height: 32px;
-      border-radius: 9px;
-      background: linear-gradient(135deg, #38bdf8 0%, #3b82f6 52%, #6366f1 100%);
-      color: #05070e;
-      display: grid;
-      place-items: center;
-      font-size: 15px;
-      font-weight: 800;
-      box-shadow: 0 0 22px rgba(56, 189, 248, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      border-radius: 8px;
+      display: block;
+      object-fit: contain;
+      filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.28));
     }
     .brand-ver {
       font-size: 11px;
@@ -962,7 +958,7 @@
     <header class="nav">
       <div class="container nav-inner">
         <a class="brand" href="#top">
-          <span class="brand-mark" aria-hidden="true">墨</span>
+          <img class="brand-mark" src="./assets/logo.png" alt="" aria-hidden="true" width="32" height="32">
           <span data-i18n="brandName">算心墨迹 Web</span>
           <span class="brand-ver">v0.1.0</span>
         </a>

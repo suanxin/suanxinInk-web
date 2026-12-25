@@ -14,7 +14,13 @@
     "<all_urls>"
   ],
   "action": {
-    "default_title": "打开算心墨迹侧边栏白板与网页批注"
+    "default_title": "打开算心墨迹侧边栏白板与网页批注",
+    "default_icon": {
+      "16": "icon.ico",
+      "32": "icon.ico",
+      "48": "icon.ico",
+      "128": "icon.ico"
+    }
   },
   "side_panel": {
     "default_path": "sidepanel.html"
@@ -48,5 +54,11 @@
         "<all_urls>"
       ]
     }
-  ]
+  ],
+  "icons": {
+    "16": "icon.ico",
+    "32": "icon.ico",
+    "48": "icon.ico",
+    "128": "icon.ico"
+  }
 }

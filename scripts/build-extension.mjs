@@ -36,4 +36,5 @@ for (const rel of SHARED_FILES) {
   fs.copyFileSync(srcPath, outPath);
 }
 
-console.log(`Synced ${SHARED_FILES.length} shared core modules into extension/shared/`);
+fs.copyFileSync(path.join(root, "assets", "icon.ico"), path.join(root, "extension", "icon.ico"));
+console.log(`Synced ${SHARED_FILES.length} shared core modules into extension/shared/ and icon.ico into extension/`);

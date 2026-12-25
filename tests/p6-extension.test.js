@@ -17,6 +17,10 @@ test("P6 extension manifest.json is valid Manifest V3 with side_panel and requir
   assert.ok(manifest.permissions.includes("tabs"));
   assert.ok(manifest.permissions.includes("activeTab"));
   assert.ok(Array.isArray(manifest.web_accessible_resources));
+  assert.equal(manifest.icons?.["128"], "icon.ico");
+  assert.equal(manifest.action?.default_icon?.["32"], "icon.ico");
+  assert.equal(fs.existsSync("extension/icon.ico"), true);
+  assert.deepEqual(fs.readFileSync("assets/icon.ico"), fs.readFileSync("extension/icon.ico"));
 });
 
 test("P6 extension/shared/ core files are synced and match src/ sources", () => {

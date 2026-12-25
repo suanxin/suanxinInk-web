@@ -8,7 +8,8 @@ const COPY_FILES = [
   ["landing.html", "index.html"],
   ["landing.html", "landing.html"],
   ["board.html", "board.html"],
-  ["sdk-demo.html", "sdk-demo.html"]
+  ["sdk-demo.html", "sdk-demo.html"],
+  ["assets/icon.ico", "favicon.ico"]
 ];
 
 const COPY_DIRS = [
