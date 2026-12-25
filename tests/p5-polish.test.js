@@ -104,3 +104,17 @@ test("P5 toolbar exposes permanent pure black/white swatches and 3 category widt
   assert.equal(CATEGORY_WIDTH_PRESETS.shape.length, 4);
   assert.equal(CATEGORY_WIDTH_PRESETS.algo.length, 4);
 });
+
+import { buildPenShellSvg } from "../src/sdk/toolbar.js";
+
+test("P5 buildPenShellSvg renders crisp horizontal and vertical pen silhouettes with dynamic nib color", () => {
+  const hSvg = buildPenShellSvg(520, 48, "horizontal", { nibColor: "#1677FF", strokeColor: "#F59E0B", strokeWidth: 1.6 });
+  assert.ok(hSvg.includes('viewBox="0 0 520 48"'));
+  assert.ok(hSvg.includes('fill="#1677FF"'));
+  assert.ok(hSvg.includes('stroke="#F59E0B"'));
+  assert.ok(hSvg.includes("clipPath"));
+
+  const vSvg = buildPenShellSvg(48, 500, "vertical", { nibColor: "#F59E0B" });
+  assert.ok(vSvg.includes('viewBox="0 0 48 500"'));
+  assert.ok(vSvg.includes('fill="#F59E0B"'));
+});
