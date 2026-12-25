@@ -148,3 +148,35 @@ test("P5 resolvePanelClickAction preserves click toggle and promotes freshly hov
   assert.equal(resolvePanelClickAction({ openPanelName: "pen", panelOpenedBy: "hover", panelOpenedAt: 500 }, "pen", 1050), "close");
   assert.equal(resolvePanelClickAction({ openPanelName: "pen", panelOpenedBy: "click", panelOpenedAt: 1000 }, "pen", 1050), "close");
 });
+
+import { computePopoverPosition } from "../src/sdk/toolbar.js";
+
+test("P5 computePopoverPosition anchors popover directly to its trigger and clamps within viewport", () => {
+  const viewport = { width: 1280, height: 800 };
+  const barBottom = { left: 360, top: 738, right: 920, bottom: 786, width: 560, height: 48 };
+  const modeTrigger = { left: 404, top: 743, right: 440, bottom: 781, width: 36, height: 38 };
+  const panelSize = { width: 190, height: 96 };
+
+  // Horizontal bottom dock: aligns directly above modeTrigger (center 422 -> left 327 -> relLeft -33)
+  const hPos = computePopoverPosition(barBottom, modeTrigger, panelSize, viewport, "horizontal");
+  assert.equal(hPos.placement, "top");
+  assert.equal(hPos.left, -33);
+  assert.equal(hPos.bottom, 56);
+  assert.equal(hPos.top, null);
+
+  // Horizontal top dock: flips below bar
+  const barTop = { left: 360, top: 14, right: 920, bottom: 62, width: 560, height: 48 };
+  const topTrigger = { left: 404, top: 19, right: 440, bottom: 57, width: 36, height: 38 };
+  const flipPos = computePopoverPosition(barTop, topTrigger, panelSize, viewport, "horizontal");
+  assert.equal(flipPos.placement, "bottom");
+  assert.equal(flipPos.top, 56);
+  assert.equal(flipPos.bottom, null);
+
+  // Vertical right dock: opens to the left aligned to trigger Y
+  const barVertRight = { left: 1218, top: 150, right: 1266, bottom: 650, width: 48, height: 500 };
+  const vTrigger = { left: 1224, top: 200, right: 1260, bottom: 236, width: 36, height: 36 };
+  const vPos = computePopoverPosition(barVertRight, vTrigger, panelSize, viewport, "vertical");
+  assert.equal(vPos.placement, "left");
+  assert.equal(vPos.right, 56);
+  assert.equal(vPos.top, 20);
+});
