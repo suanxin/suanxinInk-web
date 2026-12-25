@@ -95,3 +95,12 @@ test("P5 getNextPenWidth cycles cleanly across thin (2.5) -> medium (4) -> thick
   assert.equal(getNextPenWidth(6.5), 2.5);
   assert.equal(getNextPenWidth(99), 4); // fallback to medium
 });
+
+import { PERMANENT_BW_COLORS, CATEGORY_WIDTH_PRESETS } from "../src/sdk/toolbar.js";
+
+test("P5 toolbar exposes permanent pure black/white swatches and 3 category width preset tiers", () => {
+  assert.deepEqual(PERMANENT_BW_COLORS.map((c) => c.hex), ["#000000", "#FFFFFF"]);
+  assert.equal(CATEGORY_WIDTH_PRESETS.pen.length, 4);
+  assert.equal(CATEGORY_WIDTH_PRESETS.shape.length, 4);
+  assert.equal(CATEGORY_WIDTH_PRESETS.algo.length, 4);
+});

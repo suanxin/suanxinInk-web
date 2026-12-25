@@ -5,7 +5,7 @@ import { createSpaUrlWatcher } from "../p3/url-router.js";
 import { PointerStrokeGuard } from "./input-guard.js";
 import { SdkDocumentStore, createSdkIndexedDbStorage, createSdkMemoryStorage } from "./storage.js";
 import { InfiniteWhiteboard } from "./whiteboard.js";
-import { HL_COLORS, PEN_COLORS, ShadowToolbar } from "./toolbar.js";
+import { CATEGORY_WIDTH_PRESETS, HL_COLORS, PEN_COLORS, ShadowToolbar } from "./toolbar.js";
 import {
   createDiamondPrimitive,
   createEllipsePrimitive,
@@ -24,8 +24,30 @@ import { ObsPerfHud } from "./perf-hud.js";
 import { ClassroomTimer } from "./timer.js";
 import { recognizeInkShape } from "./ink-recognizer.js";
 
-const WIDTH_PRESETS = [2.5, 4, 6.5];
 const WEB_SHAPE_TOOLS = new Set(["line", "arrow", "rect", "diamond", "ellipse"]);
+const ALGO_WIDTH_TOOLS = new Set(["array", "matrix", "graph-node", "step-badge"]);
+
+export function getToolWidthCategory(tool) {
+  if (WEB_SHAPE_TOOLS.has(tool)) return "shape";
+  if (ALGO_WIDTH_TOOLS.has(tool)) return "algo";
+  return "pen";
+}
+
+export function getActiveCategoryWidth(state) {
+  const cat = getToolWidthCategory(state?.tool);
+  if (cat === "shape") return state?.shapeWidth ?? 2.6;
+  if (cat === "algo") return state?.algoWidth ?? 2.0;
+  return state?.penWidth ?? 4;
+}
+
+export function setActiveCategoryWidth(state, nextWidth) {
+  const clamped = Math.round(Math.max(1.2, Math.min(24, Number(nextWidth) || 4)) * 10) / 10;
+  const cat = getToolWidthCategory(state?.tool);
+  if (cat === "shape") state.shapeWidth = clamped;
+  else if (cat === "algo") state.algoWidth = clamped;
+  else state.penWidth = clamped;
+  return { category: cat, width: clamped };
+}
 
 /**
  * Single-entry, framework-agnostic Web SDK for suanxin.xyz.
@@ -54,9 +76,11 @@ export function mountSuanxinInk(options = {}) {
     swapped: false,
     webAnnotationEnabled: options.webAnnotationEnabled ?? true,
     tool: options.initialTool || "pen",
-    penColor: "#dc2626",
+    penColor: "#FF4D4F",
     hlColor: "#fde047",
     penWidth: 4,
+    shapeWidth: 2.6,
+    algoWidth: 2.0,
     hlWidth: 22,
     eraserRadius: 14,
     fillHatch: false,
@@ -213,7 +237,9 @@ export function mountSuanxinInk(options = {}) {
     return {
       tool: state.tool,
       color: state.tool === "highlighter" ? state.hlColor : state.penColor,
-      width: state.tool === "highlighter" ? state.hlWidth : state.penWidth,
+      width: state.tool === "highlighter" ? state.hlWidth : getActiveCategoryWidth(state),
+      shapeStrokeWidth: state.shapeWidth,
+      algoStrokeWidth: state.algoWidth,
       eraserRadius: state.eraserRadius,
       fillHatch: state.fillHatch,
       smartShape: state.smartShape,
@@ -339,7 +365,7 @@ export function mountSuanxinInk(options = {}) {
     // Webpage cross-band geometry (Batch D / R12)
     if (WEB_SHAPE_TOOLS.has(cfg.tool)) {
       let sh = null;
-      const geomW = resolveGeometryStrokeWidth(cfg.width);
+      const geomW = cfg.shapeStrokeWidth ?? resolveGeometryStrokeWidth(cfg.width);
       if (cfg.tool === "line" || cfg.tool === "arrow") {
         sh = createLinePrimitive(cfg.tool, pt.x, pt.y, pt.x, pt.y, cfg.color, geomW);
       } else if (cfg.tool === "rect") {
@@ -734,6 +760,8 @@ export function mountSuanxinInk(options = {}) {
       penColor: state.penColor,
       hlColor: state.hlColor,
       penWidth: state.penWidth,
+      shapeWidth: state.shapeWidth,
+      algoWidth: state.algoWidth,
       fillHatch: state.fillHatch,
       smartShape: state.smartShape,
       tempInk: state.tempInk,
@@ -797,9 +825,18 @@ export function mountSuanxinInk(options = {}) {
       return;
     }
     if (act.startsWith("width:")) {
-      state.penWidth = Number(act.slice(6));
+      const res = setActiveCategoryWidth(state, Number(act.slice(6)));
       if (state.lastActiveSurface === "whiteboard") {
-        whiteboard.applyWidthToSelection(state.penWidth);
+        whiteboard.applyWidthToSelection(res.width, res.category);
+      }
+      syncToolbar();
+      return;
+    }
+    if (act.startsWith("widthDelta:")) {
+      const delta = Number(act.slice(11)) || 0;
+      const res = setActiveCategoryWidth(state, getActiveCategoryWidth(state) + delta);
+      if (state.lastActiveSurface === "whiteboard") {
+        whiteboard.applyWidthToSelection(res.width, res.category);
       }
       syncToolbar();
       return;
@@ -1058,10 +1095,13 @@ export function mountSuanxinInk(options = {}) {
         e.preventDefault();
         handleAction("pageNext");
       } else if (e.key === "[" || e.key === "]") {
-        const idx = WIDTH_PRESETS.indexOf(state.penWidth);
-        const cur = idx >= 0 ? idx : 1;
-        const nextIdx = e.key === "[" ? Math.max(0, cur - 1) : Math.min(WIDTH_PRESETS.length - 1, cur + 1);
-        handleAction(`width:${WIDTH_PRESETS[nextIdx]}`);
+        const cat = getToolWidthCategory(state.tool);
+        const presets = CATEGORY_WIDTH_PRESETS[cat] || CATEGORY_WIDTH_PRESETS.pen;
+        const curW = getActiveCategoryWidth(state);
+        let cur = presets.findIndex((w) => Math.abs(w - curW) < 0.35);
+        if (cur < 0) cur = 1;
+        const nextIdx = e.key === "[" ? Math.max(0, cur - 1) : Math.min(presets.length - 1, cur + 1);
+        handleAction(`width:${presets[nextIdx]}`);
       } else if (/^[1-5]$/.test(e.key)) {
         const palette = state.tool === "highlighter" ? HL_COLORS : PEN_COLORS;
         const chosen = palette[Number(e.key) - 1];
