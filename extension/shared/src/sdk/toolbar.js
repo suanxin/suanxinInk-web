@@ -42,6 +42,82 @@ const SHAPE_TOOL_SET = new Set(["line", "arrow", "rect", "diamond", "ellipse", "
 const ALGO_TOOL_SET = new Set(["array", "matrix", "graph-node", "step-badge"]);
 
 const ORIENTATION_STORAGE_KEY = "suanxin_ink_toolbar_orientation_v1";
+const RENDER_MODE_STORAGE_KEY = "suanxin_ink_toolbar_render_mode_v1";
+
+/**
+ * Generates a crisp vector SVG shell for the "灵动笔型 (Pen)" toolbar appearance
+ * in either horizontal (nib pointing right) or vertical (nib pointing down) orientation.
+ */
+export function buildPenShellSvg(w, h, orientation = "horizontal", opts = {}) {
+  const width = Math.max(40, Math.round(w));
+  const height = Math.max(40, Math.round(h));
+  const fillColor = opts.fillColor || "rgba(19, 22, 30, 0.96)";
+  const nibColor = opts.nibColor || "#FF4D4F";
+  const strokeColor = opts.strokeColor || "rgba(255, 255, 255, 0.16)";
+  const strokeWidth = opts.strokeWidth || 1.1;
+  const seamColor = opts.seamColor || "rgba(255, 255, 255, 0.11)";
+  const clipId = opts.clipId || "sx-pen-clip";
+
+  const pad = 1;
+  const rCap = 9;
+  const rTip = 5.2;
+
+  let bodyPath = "";
+  let nibRect = "";
+  let capSeam = "";
+  let ferruleLine = "";
+
+  if (orientation === "vertical") {
+    const nibLen = Math.min(38, Math.max(22, Math.round(height * 0.085)));
+    const bodyEnd = height - nibLen;
+    const cx = width / 2;
+    const tipY = height - pad;
+    const tipArcY = tipY - rTip;
+    bodyPath = [
+      `M ${pad + rCap} ${pad}`,
+      `L ${width - pad - rCap} ${pad}`,
+      `Q ${width - pad} ${pad} ${width - pad} ${pad + rCap}`,
+      `L ${width - pad} ${bodyEnd}`,
+      `C ${width - pad} ${bodyEnd + nibLen * 0.48} ${cx + rTip * 1.35} ${tipArcY - 4} ${cx + rTip} ${tipArcY}`,
+      `A ${rTip} ${rTip} 0 0 1 ${cx - rTip} ${tipArcY}`,
+      `C ${cx - rTip * 1.35} ${tipArcY - 4} ${pad} ${bodyEnd + nibLen * 0.48} ${pad} ${bodyEnd}`,
+      `L ${pad} ${pad + rCap}`,
+      `Q ${pad} ${pad} ${pad + rCap} ${pad} Z`
+    ].join(" ");
+    const nibTipHeight = Math.round(rTip + 8);
+    nibRect = `<rect x="0" y="${height - nibTipHeight}" width="${width}" height="${nibTipHeight + 1}" fill="${nibColor}"/>`;
+    capSeam = `<line x1="6" y1="39.5" x2="${width - 6}" y2="39.5" stroke="${seamColor}" stroke-width="1"/>`;
+    ferruleLine = `<line x1="${pad + 3}" y1="${bodyEnd}" x2="${width - pad - 3}" y2="${bodyEnd}" stroke="${seamColor}" stroke-width="1"/>`;
+  } else {
+    const nibLen = Math.min(38, Math.max(22, Math.round(width * 0.085)));
+    const bodyEnd = width - nibLen;
+    const cy = height / 2;
+    const tipX = width - pad;
+    const tipArcX = tipX - rTip;
+    bodyPath = [
+      `M ${pad + rCap} ${pad}`,
+      `L ${bodyEnd} ${pad}`,
+      `C ${bodyEnd + nibLen * 0.48} ${pad} ${tipArcX - 4} ${cy - rTip * 1.35} ${tipArcX} ${cy - rTip}`,
+      `A ${rTip} ${rTip} 0 0 1 ${tipArcX} ${cy + rTip}`,
+      `C ${tipArcX - 4} ${cy + rTip * 1.35} ${bodyEnd + nibLen * 0.48} ${height - pad} ${bodyEnd} ${height - pad}`,
+      `L ${pad + rCap} ${height - pad}`,
+      `Q ${pad} ${height - pad} ${pad} ${height - pad - rCap}`,
+      `L ${pad} ${pad + rCap}`,
+      `Q ${pad} ${pad} ${pad + rCap} ${pad} Z`
+    ].join(" ");
+    const nibTipWidth = Math.round(rTip + 8);
+    nibRect = `<rect x="${width - nibTipWidth}" y="0" width="${nibTipWidth + 1}" height="${height}" fill="${nibColor}"/>`;
+    capSeam = `<line x1="39.5" y1="6" x2="39.5" y2="${height - 6}" stroke="${seamColor}" stroke-width="1"/>`;
+    ferruleLine = `<line x1="${bodyEnd}" y1="${pad + 3}" x2="${bodyEnd}" y2="${height - pad - 3}" stroke="${seamColor}" stroke-width="1"/>`;
+  }
+
+  return `<svg class="pen-shell-svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs><clipPath id="${clipId}"><path d="${bodyPath}"/></clipPath></defs>
+    <path d="${bodyPath}" fill="${fillColor}"/>
+    <g clip-path="url(#${clipId})">${nibRect}${capSeam}${ferruleLine}</g>
+    <path d="${bodyPath}" fill="none" stroke="${strokeColor}" stroke-width="${strokeWidth}"/>
+  </svg>`;
+}
 
 /**
  * Pure helper to clamp and snap a floating toolbar rectangle to the nearest viewport edge.
@@ -155,6 +231,20 @@ function saveOrientation(orientation) {
   } catch {}
 }
 
+function readSavedRenderMode() {
+  try {
+    const v = localStorage.getItem(RENDER_MODE_STORAGE_KEY);
+    if (v === "pen" || v === "standard") return v;
+  } catch {}
+  return "pen";
+}
+
+function saveRenderMode(mode) {
+  try {
+    localStorage.setItem(RENDER_MODE_STORAGE_KEY, mode);
+  } catch {}
+}
+
 /**
  * Shadow DOM isolated floating classroom toolbar (Web SDK Iconic Edition).
  * Features:
@@ -170,7 +260,10 @@ export class ShadowToolbar {
     this.showExit = Boolean(options.showExit);
     this.collapsed = false;
     this.orientation = options.initialOrientation || readSavedOrientation();
+    this.renderMode = options.initialRenderMode || readSavedRenderMode(); // "pen" | "standard"
     this.verticalSide = "right"; // "right" | "left"
+    this.activeInkColor = "#FF4D4F";
+    this.isPassthroughWarn = false;
     this.lastPenTool = "pen";
     this.lastShapeTool = "rect";
     this.lastAlgoTool = "array";
@@ -261,6 +354,7 @@ export class ShadowToolbar {
 
         /* Primary Dock */
         .bar {
+          position: relative;
           display: flex; align-items: center; gap: 3px; padding: 5px 7px;
           background: var(--sx-dock-bg); color: var(--sx-text-primary);
           border: 1px solid var(--sx-border-default); border-radius: 16px;
@@ -268,6 +362,7 @@ export class ShadowToolbar {
           user-select: none; flex-wrap: nowrap; max-width: 97vw; overflow-x: auto;
           transition: border-color 0.16s ease, box-shadow 0.16s ease;
         }
+        .bar > *:not(.pen-shell-layer) { position: relative; z-index: 1; }
         .wrap.vertical .bar {
           flex-direction: column; padding: 7px 5px; max-width: none; max-height: 94vh;
           overflow-x: visible; overflow-y: auto;
@@ -275,6 +370,37 @@ export class ShadowToolbar {
         .bar.passthrough-amber {
           border: 1.5px solid var(--sx-amber);
           box-shadow: var(--sx-shadow-dock), 0 0 0 1px rgba(245, 158, 11, 0.25);
+        }
+
+        /* 灵动笔型 (Pen Shell Mode) */
+        .bar.mode-pen {
+          background: transparent; border-color: transparent; box-shadow: none;
+          backdrop-filter: none; overflow: visible;
+          padding: 5px 44px 5px 6px;
+          filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.22)) drop-shadow(0 10px 20px rgba(0, 0, 0, 0.24));
+        }
+        .wrap.vertical .bar.mode-pen {
+          padding: 6px 5px 42px 5px;
+        }
+        .bar.mode-pen.passthrough-amber {
+          border-color: transparent; box-shadow: none;
+        }
+        .bar.mode-pen .drag-handle { margin-right: 6px; }
+        .wrap.vertical .bar.mode-pen .drag-handle { margin-right: 0; margin-bottom: 6px; }
+        .pen-shell-layer {
+          position: absolute; inset: 0; pointer-events: none; z-index: 0;
+        }
+        .pen-shell-svg {
+          display: block; width: 100%; height: 100%; overflow: visible;
+        }
+        .pen-nib-grab {
+          display: none; position: absolute; right: 0; top: 0; bottom: 0; width: 40px;
+          cursor: grab; touch-action: none; z-index: 2;
+        }
+        .pen-nib-grab:active { cursor: grabbing; }
+        .bar.mode-pen .pen-nib-grab { display: block; }
+        .wrap.vertical .bar.mode-pen .pen-nib-grab {
+          right: 0; left: 0; top: auto; bottom: 0; width: auto; height: 38px;
         }
 
         .drag-handle {
@@ -519,14 +645,19 @@ export class ShadowToolbar {
             </div>
             <div class="sub-sep"></div>
             <div class="sub-row">
+              <button class="menu-btn center" data-act="toggleRenderMode" id="render-mode-btn">外观 · 笔型</button>
               <button class="menu-btn center" data-act="toggleOrientation" id="orient-btn">切换为纵向</button>
-              <button class="menu-btn center" data-act="toggleCollapse">收起 (Tab)</button>
+            </div>
+            <div class="sub-row">
+              <button class="menu-btn center" data-act="toggleCollapse">收起工具栏 (Tab)</button>
             </div>
           </div>
         </div>
 
         <!-- Primary Iconic Floating Dock -->
         <div class="bar" id="bar">
+          <div class="pen-shell-layer" id="pen-shell-layer"></div>
+          <span class="pen-nib-grab" id="pen-nib-grab" title="拖拽笔尖移动工具栏 · 单击收起 · 双击切换横/纵向"></span>
           <span class="drag-handle" id="drag-handle" title="拖拽移动 · 单击收起 · 双击切换横/纵向" aria-label="算心墨迹拖拽区">${BRAND_LOGO_SVG}</span>
 
           <!-- Group 1: Mode, Passthrough & Select -->
@@ -625,6 +756,9 @@ export class ShadowToolbar {
     this.algoIconEl = this.shadow.getElementById("algo-icon");
     this.algoBadgeEl = this.shadow.getElementById("algo-badge");
     this.orientBtn = this.shadow.getElementById("orient-btn");
+    this.renderModeBtn = this.shadow.getElementById("render-mode-btn");
+    this.penShellLayerEl = this.shadow.getElementById("pen-shell-layer");
+    this.penNibGrabEl = this.shadow.getElementById("pen-nib-grab");
 
     this.panels = {
       layout: { el: this.shadow.getElementById("layout-panel"), trigger: this.shadow.getElementById("mode-trigger") },
@@ -647,6 +781,10 @@ export class ShadowToolbar {
       if (act === "toggleOrientation") {
         this.toggleOrientation();
         this.closeAllPanels();
+        return;
+      }
+      if (act === "toggleRenderMode") {
+        this.toggleRenderMode();
         return;
       }
       if (act.startsWith("togglePanel:")) {
@@ -705,7 +843,12 @@ export class ShadowToolbar {
 
     this.bindLogoAndOrbGestures();
     document.body.appendChild(this.hostEl);
+    this.applyRenderMode(false);
     this.applyOrientationPosition(false);
+    if (typeof ResizeObserver !== "undefined") {
+      this.barResizeObs = new ResizeObserver(() => this.updatePenShellSvg());
+      this.barResizeObs.observe(this.barEl);
+    }
   }
 
   applyOrientationPosition(persist = true) {
@@ -734,6 +877,40 @@ export class ShadowToolbar {
       this.hostEl.style.transform = "translateX(-50%)";
     }
     if (persist) saveOrientation(this.orientation);
+    requestAnimationFrame(() => this.updatePenShellSvg());
+  }
+
+  applyRenderMode(persist = true) {
+    const isPen = this.renderMode === "pen";
+    this.barEl.classList.toggle("mode-pen", isPen);
+    if (this.renderModeBtn) {
+      this.renderModeBtn.textContent = isPen ? "外观 · 笔型" : "外观 · 胶囊";
+    }
+    if (!isPen && this.penShellLayerEl) {
+      this.penShellLayerEl.innerHTML = "";
+    }
+    if (persist) saveRenderMode(this.renderMode);
+    requestAnimationFrame(() => this.updatePenShellSvg());
+  }
+
+  toggleRenderMode() {
+    this.renderMode = this.renderMode === "pen" ? "standard" : "pen";
+    this.applyRenderMode(true);
+    this.showToast(this.renderMode === "pen" ? "已切换为「灵动笔型」外观" : "已切换为「常规胶囊」外观");
+  }
+
+  updatePenShellSvg() {
+    if (this.renderMode !== "pen" || !this.penShellLayerEl || this.collapsed) return;
+    const rect = this.barEl.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nibColor = this.isPassthroughWarn ? "#F59E0B" : this.activeInkColor;
+    const strokeColor = this.isPassthroughWarn ? "#F59E0B" : "rgba(255, 255, 255, 0.16)";
+    const strokeWidth = this.isPassthroughWarn ? 1.6 : 1.1;
+    this.penShellLayerEl.innerHTML = buildPenShellSvg(rect.width, rect.height, this.orientation, {
+      nibColor,
+      strokeColor,
+      strokeWidth
+    });
   }
 
   toggleOrientation() {
@@ -880,6 +1057,7 @@ export class ShadowToolbar {
     };
 
     attachDrag(this.dragHandleEl, false);
+    attachDrag(this.penNibGrabEl, false);
     attachDrag(this.expandBtn, true);
   }
 
@@ -888,7 +1066,10 @@ export class ShadowToolbar {
     this.barEl.style.display = this.collapsed ? "none" : "flex";
     if (this.collapsed) this.closeAllPanels();
     this.expandBtn.style.display = this.collapsed ? "inline-flex" : "none";
-    requestAnimationFrame(() => this.clampHostIntoViewport());
+    requestAnimationFrame(() => {
+      this.clampHostIntoViewport();
+      this.updatePenShellSvg();
+    });
   }
 
   showToast(message, durationMs = 2400) {
@@ -1013,7 +1194,10 @@ export class ShadowToolbar {
     this.colorOrbEl.style.background = activeColor;
     this.widthBarEl.style.height = `${barH}px`;
 
-    // Collapsed orb ring color syncs with active ink color (or Amber in passthrough mode)
+    // Sync pen nib & orb ring with active ink color (or Amber in passthrough mode)
+    this.activeInkColor = activeColor;
+    this.isPassthroughWarn = isPassthroughWarn;
+    this.updatePenShellSvg();
     const ringHex = isPassthroughWarn ? "#F59E0B" : activeColor;
     this.expandBtn.style.setProperty("--orb-ring", ringHex);
     this.expandBtn.style.setProperty("--orb-glow", isPassthroughWarn ? "rgba(245, 158, 11, 0.28)" : "rgba(56, 189, 248, 0.25)");
@@ -1057,6 +1241,7 @@ export class ShadowToolbar {
   destroy() {
     clearTimeout(this.toastTimer);
     clearTimeout(this.singleClickTimer);
+    if (this.barResizeObs) this.barResizeObs.disconnect();
     window.removeEventListener("pointerdown", this.onDocPointerDown, true);
     window.removeEventListener("resize", this.onWinResize);
     this.hostEl.remove();
