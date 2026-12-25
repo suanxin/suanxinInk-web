@@ -555,7 +555,7 @@ export class InfiniteWhiteboard {
     return changed;
   }
 
-  applyWidthToSelection(width) {
+  applyWidthToSelection(width, category = "pen") {
     let changed = false;
     for (const ref of this.selection) {
       const obj = getItemObject(ref, this.getPageModel());
@@ -564,7 +564,7 @@ export class InfiniteWhiteboard {
         obj.width = width;
         changed = true;
       } else if (obj.type !== "web-card" && obj.type !== "step-badge" && obj.type !== "text" && obj.type !== "array" && obj.type !== "matrix") {
-        obj.strokeWidth = resolveGeometryStrokeWidth(width);
+        obj.strokeWidth = category === "pen" ? resolveGeometryStrokeWidth(width) : width;
         changed = true;
       }
     }
@@ -1527,7 +1527,7 @@ export class InfiniteWhiteboard {
         return;
       }
       if (toolCfg.tool === "graph-node") {
-        const node = createGraphNodePrimitive(worldPt.x, worldPt.y, String(this.nextNodeNumber++), toolCfg.color || "#2563eb");
+        const node = createGraphNodePrimitive(worldPt.x, worldPt.y, String(this.nextNodeNumber++), toolCfg.color || "#2563eb", toolCfg.algoStrokeWidth ?? 2.5);
         this.shapes.push(node);
         this.onCommitShapes(structuredClone(this.shapes));
         this.renderHistory();
@@ -1549,7 +1549,7 @@ export class InfiniteWhiteboard {
       // 3. Drag-creation tools: Line, Arrow, Rect, Diamond, Ellipse, Array, Matrix
       if (SHAPE_DRAG_TOOLS.has(toolCfg.tool)) {
         try { this.canvas.setPointerCapture(e.pointerId); } catch {}
-        const strokeW = resolveGeometryStrokeWidth(toolCfg.width);
+        const strokeW = toolCfg.shapeStrokeWidth ?? resolveGeometryStrokeWidth(toolCfg.width);
         let draft = null;
         if (toolCfg.tool === "line" || toolCfg.tool === "arrow") {
           draft = createLinePrimitive(toolCfg.tool, worldPt.x, worldPt.y, worldPt.x, worldPt.y, toolCfg.color || "#0f172a", strokeW);

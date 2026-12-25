@@ -192,3 +192,36 @@ test("SdkDocumentStore web scratch session isolates fullscreen annotations, keep
   assert.equal(store.webUndo.length, 1);
   assert.deepEqual(store.getActiveBoardPage().strokes.map((s) => s.id), ["board_1", "board_2"]);
 });
+
+import { getToolWidthCategory, getActiveCategoryWidth, setActiveCategoryWidth } from "../src/sdk/index.js";
+
+test("Category-independent stroke width memory keeps pen, shape, and algo widths isolated", () => {
+  const s = { tool: "pen", penWidth: 4, shapeWidth: 2.6, algoWidth: 2.0 };
+  assert.equal(getToolWidthCategory("pen"), "pen");
+  assert.equal(getToolWidthCategory("rect"), "shape");
+  assert.equal(getToolWidthCategory("arrow"), "shape");
+  assert.equal(getToolWidthCategory("array"), "algo");
+  assert.equal(getToolWidthCategory("matrix"), "algo");
+  assert.equal(getToolWidthCategory("graph-node"), "algo");
+
+  // Adjust pen width -> does not affect shape or algo
+  setActiveCategoryWidth(s, 6.5);
+  assert.equal(s.penWidth, 6.5);
+  assert.equal(s.shapeWidth, 2.6);
+  assert.equal(s.algoWidth, 2.0);
+
+  // Switch to rect -> reads 2.6, adjust to 4.0 -> pen remains 6.5
+  s.tool = "rect";
+  assert.equal(getActiveCategoryWidth(s), 2.6);
+  setActiveCategoryWidth(s, 4.0);
+  assert.equal(s.shapeWidth, 4.0);
+  assert.equal(s.penWidth, 6.5);
+
+  // Switch to array -> reads 2.0, adjust to 3.0 -> pen & shape unchanged
+  s.tool = "array";
+  assert.equal(getActiveCategoryWidth(s), 2.0);
+  setActiveCategoryWidth(s, 3.0);
+  assert.equal(s.algoWidth, 3.0);
+  assert.equal(s.shapeWidth, 4.0);
+  assert.equal(s.penWidth, 6.5);
+});
