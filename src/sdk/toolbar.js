@@ -51,6 +51,25 @@ export function snapToolbarPosition(x, y, width, height, viewportW, viewportH, m
  * Supports drag-and-edge-snap, collapse (Tab), PNG/JSON backup actions,
  * full G01-G12 element tools, and non-blocking toast feedback.
  */
+const BRAND_LOGO_SVG = `<svg class="brand-logo" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <rect x="14" y="14" width="228" height="228" rx="54" fill="#A855F7" stroke="#00E5FF" stroke-width="6"/>
+  <circle cx="172" cy="62" r="23.5" fill="#000000"/>
+  <circle cx="172" cy="62" r="20" fill="#00E5FF"/>
+  <g transform="translate(128,128) rotate(-45) translate(-128,-128)">
+    <rect x="107" y="65" width="42" height="98" rx="21" fill="#000000"/>
+    <polygon points="107,163 149,163 128,206" fill="#000000"/>
+    <rect x="112" y="70" width="32" height="93" rx="16" fill="#FFFFFF"/>
+    <polygon points="112,163 144,163 128,201" fill="#FFFFFF"/>
+    <polygon points="121,185 135,185 128,201" fill="#00E5FF"/>
+  </g>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 148 158 L 148 196 M 148 158 C 148 158 178 158 178 170 L 178 196" stroke="#000000" stroke-width="13"/>
+    <path d="M 192 134 L 192 196 M 194 172 L 218 158 M 198 168 L 220 196" stroke="#000000" stroke-width="13"/>
+    <path d="M 148 158 L 148 196 M 148 158 C 148 158 178 158 178 170 L 178 196" stroke="#00E5FF" stroke-width="9.5"/>
+    <path d="M 192 134 L 192 196 M 194 172 L 218 158 M 198 168 L 220 196" stroke="#00E5FF" stroke-width="9.5"/>
+  </g>
+</svg>`;
+
 export class ShadowToolbar {
   constructor(options) {
     this.onAction = options.onAction || (() => {});
@@ -93,10 +112,13 @@ export class ShadowToolbar {
           user-select: none; flex-wrap: nowrap; max-width: 97vw; overflow-x: auto;
         }
         .drag-handle {
-          cursor: grab; color: #94a3b8; padding: 2px 4px; font-size: 14px;
-          line-height: 1; touch-action: none;
+          cursor: grab; display: inline-flex; align-items: center; justify-content: center;
+          width: 28px; height: 28px; padding: 2px; border-radius: 7px;
+          touch-action: none; flex-shrink: 0; transition: background 0.15s ease, transform 0.15s ease;
         }
-        .drag-handle:active { cursor: grabbing; color: #f8fafc; }
+        .drag-handle:hover { background: rgba(255, 255, 255, 0.12); }
+        .drag-handle:active { cursor: grabbing; transform: scale(0.95); }
+        .drag-handle .brand-logo { width: 22px; height: 22px; display: block; pointer-events: none; }
         .sep { width: 1px; height: 20px; background: rgba(148, 163, 184, 0.3); flex-shrink: 0; }
         button {
           border: 1px solid transparent; background: transparent; color: #e2e8f0;
@@ -118,13 +140,17 @@ export class ShadowToolbar {
           background: rgba(255,255,255,0.08); border-radius: 6px; white-space: nowrap;
         }
         button.collapsed-btn {
-          background: rgba(15, 23, 42, 0.92); color: #fff; border: 1px solid #3b82f6;
-          padding: 7px 14px; border-radius: 999px; font-size: 12px; font-weight: 600;
-          box-shadow: 0 6px 18px rgba(0,0,0,0.25); cursor: pointer;
+          background: rgba(15, 23, 42, 0.92); color: #fff; border: 1px solid rgba(56, 189, 248, 0.55);
+          width: 42px; height: 42px; padding: 0; border-radius: 13px;
+          display: inline-flex; align-items: center; justify-content: center;
+          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), 0 0 14px rgba(168, 85, 247, 0.28);
+          backdrop-filter: blur(8px); cursor: pointer;
+          transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
         }
         button.collapsed-btn:hover {
-          background: rgba(30, 41, 59, 0.96); color: #ffffff; border-color: #60a5fa;
+          background: rgba(30, 41, 59, 0.96); border-color: #38bdf8; transform: scale(1.06);
         }
+        button.collapsed-btn .brand-logo { width: 28px; height: 28px; display: block; pointer-events: none; }
       </style>
       <div class="wrap">
         <div class="toast" id="toast"></div>
@@ -162,7 +188,7 @@ export class ShadowToolbar {
           <button data-act="unlockImages" title="解除当前页所有锁定">全解锁</button>
         </div>
         <div class="bar" id="bar">
-          <span class="drag-handle" id="drag-handle" title="拖拽移动工具栏并自动吸边">⠿</span>
+          <span class="drag-handle" id="drag-handle" title="算心墨迹 · 拖拽移动工具栏并自动吸边" aria-label="拖拽移动工具栏">${BRAND_LOGO_SVG}</span>
           <button data-act="mode:web" title="仅网页批注">网页</button>
           <button data-act="mode:split" title="左右分屏授课">分屏</button>
           <button data-act="mode:whiteboard" title="全屏纯白板">白板</button>
@@ -200,7 +226,7 @@ export class ShadowToolbar {
           <button data-act="toggleHud" title="开关 OBS 性能监控 (Ctrl+Shift+P)">监控</button>
           <button data-act="toggleCollapse" title="收起工具栏 (Tab)">收起</button>
         </div>
-        <button class="collapsed-btn" id="expand-btn" style="display:none;" data-act="toggleCollapse" title="展开工具栏 (Tab)">展开算心工具栏</button>
+        <button class="collapsed-btn" id="expand-btn" style="display:none;" data-act="toggleCollapse" title="展开算心墨迹工具栏 (Tab)" aria-label="展开算心墨迹工具栏">${BRAND_LOGO_SVG}</button>
       </div>
     `;
 
