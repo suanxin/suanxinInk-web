@@ -624,16 +624,25 @@ export function mountSuanxinInk(options = {}) {
     showExit: typeof options.onExit === "function"
   });
 
+  function resetWebLiveState() {
+    clearWebHoldTimer();
+    webActiveStroke = null;
+    webActiveShape = null;
+    webRecognizedShape = null;
+    webLayer.clearLiveStroke();
+    webLayer.updateLiveShape(null);
+  }
+
   function enterWebScratch() {
     if (!store.enterWebScratch()) return;
-    webLayer.clearLiveStroke();
+    resetWebLiveState();
     webLayer.setStrokes([], []);
     syncToolbar();
   }
 
   function exitWebScratch() {
     if (!store.exitWebScratch()) return;
-    webLayer.clearLiveStroke();
+    resetWebLiveState();
     webLayer.setStrokes(store.webStrokes, store.webShapes);
     syncToolbar();
   }

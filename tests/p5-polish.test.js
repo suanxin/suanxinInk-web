@@ -86,3 +86,12 @@ test("P5 snapToolbarPosition clamps inside viewport and snaps to nearest edge", 
   assert.equal(leftSnap.edge, "left");
   assert.equal(leftSnap.left, 14);
 });
+
+import { getNextPenWidth } from "../src/sdk/toolbar.js";
+
+test("P5 getNextPenWidth cycles cleanly across thin (2.5) -> medium (4) -> thick (6.5) -> thin", () => {
+  assert.equal(getNextPenWidth(2.5), 4);
+  assert.equal(getNextPenWidth(4), 6.5);
+  assert.equal(getNextPenWidth(6.5), 2.5);
+  assert.equal(getNextPenWidth(99), 4); // fallback to medium
+});

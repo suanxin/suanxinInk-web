@@ -32,7 +32,9 @@ test("P6 extension/shared/ core files are synced and match src/ sources", () => 
     ["src/core/geometry.js", "extension/shared/src/core/geometry.js"],
     ["src/p3/band-model.js", "extension/shared/src/p3/band-model.js"],
     ["src/sdk/whiteboard.js", "extension/shared/src/sdk/whiteboard.js"],
-    ["src/sdk/input-guard.js", "extension/shared/src/sdk/input-guard.js"]
+    ["src/sdk/input-guard.js", "extension/shared/src/sdk/input-guard.js"],
+    ["src/sdk/storage.js", "extension/shared/src/sdk/storage.js"],
+    ["src/sdk/toolbar.js", "extension/shared/src/sdk/toolbar.js"]
   ];
   for (const [src, synced] of pairs) {
     assert.equal(fs.existsSync(synced), true, `Missing synced file: ${synced}`);
