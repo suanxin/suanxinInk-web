@@ -32,6 +32,10 @@ const WEB_SHAPE_TOOLS = new Set(["line", "arrow", "rect", "diamond", "ellipse"])
  * Usage:
  *   const ink = mountSuanxinInk({ contentRoot: document.getElementById("app-main") });
  */
+export function isWebLayerInteractive(state) {
+  return Boolean(state && state.webAnnotationEnabled !== false && state.tool !== "browse");
+}
+
 export function mountSuanxinInk(options = {}) {
   const contentRoot = options.contentRoot;
   if (!contentRoot || !(contentRoot instanceof HTMLElement)) {
@@ -48,6 +52,7 @@ export function mountSuanxinInk(options = {}) {
     mode: options.initialMode || options.defaultMode || "split", // "web" | "split" | "whiteboard"
     splitRatio: options.defaultSplitRatio ?? 0.52,
     swapped: false,
+    webAnnotationEnabled: options.webAnnotationEnabled ?? true,
     tool: options.initialTool || "pen",
     penColor: "#dc2626",
     hlColor: "#fde047",
@@ -291,7 +296,7 @@ export function mountSuanxinInk(options = {}) {
   }
 
   webInputEl.addEventListener("pointerdown", (e) => {
-    if (state.tool === "browse") return;
+    if (!isWebLayerInteractive(state)) return;
     state.lastActiveSurface = "web";
 
     // GAOMON M6 right-click side button (button === 2) drags to scroll the webpage effortlessly
@@ -546,7 +551,7 @@ export function mountSuanxinInk(options = {}) {
   webInputEl.addEventListener("pointercancel", (e) => handleWebEnd(e, true));
   webInputEl.addEventListener("contextmenu", (e) => e.preventDefault());
   webPaneEl.addEventListener("selectstart", (e) => {
-    if (state.tool !== "browse") e.preventDefault();
+    if (isWebLayerInteractive(state)) e.preventDefault();
   });
 
   // --- 7. Split-Screen Layout & Draggable Divider ---
@@ -569,7 +574,7 @@ export function mountSuanxinInk(options = {}) {
       webPaneEl.style.flex = `0 0 ${(state.splitRatio * 100).toFixed(2)}%`;
       boardPaneEl.style.flex = `1 1 ${((1 - state.splitRatio) * 100).toFixed(2)}%`;
     }
-    webInputEl.style.pointerEvents = state.tool === "browse" ? "none" : "auto";
+    webInputEl.style.pointerEvents = isWebLayerInteractive(state) ? "auto" : "none";
     whiteboard.resize();
     syncToolbar();
   }
@@ -674,6 +679,7 @@ export function mountSuanxinInk(options = {}) {
     toolbar.renderState({
       mode: state.mode,
       swapped: state.swapped,
+      webAnnotationEnabled: state.webAnnotationEnabled,
       whiteboardLocked: snap.whiteboardLocked,
       hudVisible: state.hudVisible,
       timerVisible: state.timerVisible,
@@ -709,6 +715,19 @@ export function mountSuanxinInk(options = {}) {
     if (act === "lockBoard") {
       store.setWhiteboardLocked(!store.whiteboardLocked);
       syncToolbar();
+      return;
+    }
+    if (act === "toggleWebAnnot") {
+      state.webAnnotationEnabled = !state.webAnnotationEnabled;
+      if (!state.webAnnotationEnabled && state.mode === "split" && state.lastActiveSurface === "web") {
+        state.lastActiveSurface = "whiteboard";
+      }
+      applyLayout();
+      toolbar.showToast(
+        state.webAnnotationEnabled
+          ? "网页批注已开启（左侧网页可直接标注）"
+          : "网页批注已暂停（左侧可自由浏览点击，右侧白板照常书写）"
+      );
       return;
     }
     if (act.startsWith("tool:")) {
@@ -952,6 +971,11 @@ export function mountSuanxinInk(options = {}) {
         }
       }
     }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "w") {
+      e.preventDefault();
+      handleAction("toggleWebAnnot");
+      return;
+    }
     if (e.shiftKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "n") {
       e.preventDefault();
       handleAction("resetCounters");
@@ -1063,6 +1087,14 @@ export function mountSuanxinInk(options = {}) {
     setMode: (mode) => handleAction(`mode:${mode}`),
     setTool: (tool) => handleAction(`tool:${tool}`),
     swapSides: () => handleAction("swap"),
+    setWebAnnotationEnabled: (enabled) => {
+      state.webAnnotationEnabled = Boolean(enabled);
+      if (!state.webAnnotationEnabled && state.mode === "split" && state.lastActiveSurface === "web") {
+        state.lastActiveSurface = "whiteboard";
+      }
+      applyLayout();
+    },
+    toggleWebAnnotation: () => handleAction("toggleWebAnnot"),
     setWhiteboardLocked: (locked) => {
       store.setWhiteboardLocked(locked);
       syncToolbar();

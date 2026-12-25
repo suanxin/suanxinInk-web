@@ -128,3 +128,17 @@ test("Pen stroke uses smooth quadratic Bezier outline fill without polluting ser
   assert.equal(strokeCount, 0);
   assert.ok(quadCount >= 6);
 });
+
+import { isWebLayerInteractive } from "../src/sdk/index.js";
+
+test("Orthogonal webAnnotationEnabled switch decouples webpage passthrough from whiteboard drawing tools", () => {
+  // Default enabled + drawing tool -> webpage intercepts pointer for annotation
+  assert.equal(isWebLayerInteractive({ webAnnotationEnabled: true, tool: "pen" }), true);
+  assert.equal(isWebLayerInteractive({ webAnnotationEnabled: true, tool: "rect" }), true);
+  // Disabled + drawing tool -> webpage passes through for browsing while whiteboard still uses pen/rect
+  assert.equal(isWebLayerInteractive({ webAnnotationEnabled: false, tool: "pen" }), false);
+  assert.equal(isWebLayerInteractive({ webAnnotationEnabled: false, tool: "eraser" }), false);
+  // Browse tool always passes through regardless of webAnnotationEnabled
+  assert.equal(isWebLayerInteractive({ webAnnotationEnabled: true, tool: "browse" }), false);
+  assert.equal(isWebLayerInteractive({ webAnnotationEnabled: false, tool: "browse" }), false);
+});
