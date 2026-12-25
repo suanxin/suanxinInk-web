@@ -225,12 +225,19 @@ export class ShadowToolbar {
         .wrap.vertical.dock-left { flex-direction: row; }
 
         .toast {
-          display: none; position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+          display: none; position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%);
           background: var(--sx-popover-bg); color: var(--sx-accent);
           border: 1px solid var(--sx-accent-border); border-radius: 999px;
           padding: 5px 14px; font-size: 12px; font-weight: 500;
           box-shadow: var(--sx-shadow-popover); white-space: nowrap; pointer-events: none;
           z-index: 2147483001;
+        }
+        .toast.below { bottom: auto; top: calc(100% + 10px); }
+        .wrap.vertical .toast {
+          bottom: auto; left: auto; right: calc(100% + 12px); top: 50%; transform: translateY(-50%);
+        }
+        .wrap.vertical.dock-left .toast {
+          right: auto; left: calc(100% + 12px);
         }
 
         /* Popover Panels */
@@ -403,8 +410,8 @@ export class ShadowToolbar {
         button.collapsed-btn .brand-logo { width: 22px; height: 22px; display: block; pointer-events: none; }
       </style>
 
-      <div class="toast" id="toast"></div>
       <div class="wrap" id="wrap">
+        <div class="toast" id="toast"></div>
         <div class="popover-stack" id="popover-stack">
           <!-- 1. Layout & View Popover -->
           <div class="subbar col" id="layout-panel">
@@ -885,6 +892,9 @@ export class ShadowToolbar {
   }
 
   showToast(message, durationMs = 2400) {
+    const rect = this.hostEl.getBoundingClientRect();
+    const flipBelow = this.orientation !== "vertical" && rect.top < 64;
+    this.toastEl.classList.toggle("below", flipBelow);
     this.toastEl.textContent = message;
     this.toastEl.style.display = "block";
     clearTimeout(this.toastTimer);
