@@ -453,25 +453,28 @@ export class ShadowToolbar {
         .bar.mode-pen {
           background: transparent; border-color: transparent; box-shadow: none;
           backdrop-filter: none; overflow: visible;
-          padding: 5px 40px 5px 10px;
+          padding: 5px 40px 5px 8px;
           filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.22)) drop-shadow(0 10px 20px rgba(0, 0, 0, 0.24));
         }
         .wrap.vertical .bar.mode-pen {
-          padding: 10px 5px 40px 5px;
+          padding: 8px 5px 40px 5px;
           overflow: visible;
           max-height: none;
         }
         .bar.mode-pen.passthrough-amber {
           border-color: transparent; box-shadow: none;
         }
+        .bar.mode-pen .drag-handle {
+          width: 28px; height: 28px;
+        }
         .cap-sep {
           display: none; flex-shrink: 0; background: rgba(255, 255, 255, 0.14);
         }
         .bar.mode-pen .cap-sep {
-          display: block; width: 1px; height: 28px; margin: 0 7px 0 5px;
+          display: block; width: 1px; height: 28px; margin: 0 8px 0 4px;
         }
         .wrap.vertical .bar.mode-pen .cap-sep {
-          width: 30px; height: 1px; margin: 6px 0 8px 0;
+          width: 30px; height: 1px; margin: 4px 0 8px 0;
         }
         .pen-shell-layer {
           position: absolute; inset: 0; pointer-events: none; z-index: 0;
