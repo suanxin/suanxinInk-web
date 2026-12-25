@@ -73,6 +73,7 @@ const BRAND_LOGO_SVG = `<svg class="brand-logo" viewBox="0 0 256 256" fill="none
 export class ShadowToolbar {
   constructor(options) {
     this.onAction = options.onAction || (() => {});
+    this.showExit = Boolean(options.showExit);
     this.collapsed = false;
     this.dragState = null;
     this.toastTimer = null;
@@ -128,6 +129,13 @@ export class ShadowToolbar {
         button:hover { background: rgba(255, 255, 255, 0.12); }
         button.active { background: #2563eb; color: #ffffff; border-color: #60a5fa; font-weight: 600; }
         button.warn { color: #fca5a5; }
+        button.exit-btn {
+          position: sticky; right: 0; flex-shrink: 0;
+          background: rgba(185, 28, 28, 0.92); color: #ffffff;
+          border-color: rgba(248, 113, 113, 0.55); font-weight: 600;
+          box-shadow: -8px 0 12px rgba(15, 23, 42, 0.92);
+        }
+        button.exit-btn:hover { background: #dc2626; border-color: #fca5a5; }
         button:disabled { opacity: 0.35; cursor: not-allowed; }
         .swatches { display: inline-flex; align-items: center; gap: 4px; }
         .swatch {
@@ -225,6 +233,7 @@ export class ShadowToolbar {
           <button data-act="importBackup" title="从 JSON 备份恢复板书">恢复</button>
           <button data-act="toggleHud" title="开关 OBS 性能监控 (Ctrl+Shift+P)">监控</button>
           <button data-act="toggleCollapse" title="收起工具栏 (Tab)">收起</button>
+          ${this.showExit ? '<button data-act="exit" class="exit-btn" title="退出批注并返回普通页面">退出</button>' : ""}
         </div>
         <button class="collapsed-btn" id="expand-btn" style="display:none;" data-act="toggleCollapse" title="展开算心墨迹工具栏 (Tab)" aria-label="展开算心墨迹工具栏">${BRAND_LOGO_SVG}</button>
       </div>

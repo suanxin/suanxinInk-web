@@ -125,6 +125,7 @@ export function mountSuanxinInk(options = {}) {
   shellEl.appendChild(dividerEl);
   shellEl.appendChild(boardPaneEl);
   document.body.appendChild(shellEl);
+  window.dispatchEvent(new CustomEvent("suanxin-ink:mount", { detail: { webStageEl, webPaneEl } }));
 
   if (lockedReadingWidth > 0) {
     webStageEl.style.width = `${lockedReadingWidth}px`;
@@ -619,8 +620,44 @@ export function mountSuanxinInk(options = {}) {
   document.body.appendChild(fileInputEl);
 
   const toolbar = new ShadowToolbar({
-    onAction: (act) => handleAction(act)
+    onAction: (act) => handleAction(act),
+    showExit: typeof options.onExit === "function"
   });
+
+  function enterWebScratch() {
+    if (!store.enterWebScratch()) return;
+    webLayer.clearLiveStroke();
+    webLayer.setStrokes([], []);
+    syncToolbar();
+  }
+
+  function exitWebScratch() {
+    if (!store.exitWebScratch()) return;
+    webLayer.clearLiveStroke();
+    webLayer.setStrokes(store.webStrokes, store.webShapes);
+    syncToolbar();
+  }
+
+  let paneFullscreenDepth = 0;
+  let prevPaneOverflow = "";
+  const onPaneFullscreenEnter = () => {
+    if (paneFullscreenDepth === 0) {
+      prevPaneOverflow = webPaneEl.style.overflow;
+      webPaneEl.style.overflow = "hidden";
+      enterWebScratch();
+    }
+    paneFullscreenDepth += 1;
+  };
+  const onPaneFullscreenExit = () => {
+    if (paneFullscreenDepth === 0) return;
+    paneFullscreenDepth -= 1;
+    if (paneFullscreenDepth === 0) {
+      webPaneEl.style.overflow = prevPaneOverflow;
+      exitWebScratch();
+    }
+  };
+  webStageEl.addEventListener("suanxin-ink:pane-fullscreen-enter", onPaneFullscreenEnter);
+  webStageEl.addEventListener("suanxin-ink:pane-fullscreen-exit", onPaneFullscreenExit);
 
   async function exportWhiteboardPng(download = true) {
     const page = store.getActiveBoardPage();
@@ -700,6 +737,10 @@ export function mountSuanxinInk(options = {}) {
   }
 
   async function handleAction(act) {
+    if (act === "exit" && typeof options.onExit === "function") {
+      options.onExit();
+      return;
+    }
     if (act.startsWith("mode:")) {
       state.mode = act.slice(5);
       if (state.mode === "whiteboard") state.lastActiveSurface = "whiteboard";
@@ -1095,6 +1136,8 @@ export function mountSuanxinInk(options = {}) {
       applyLayout();
     },
     toggleWebAnnotation: () => handleAction("toggleWebAnnot"),
+    enterWebScratch,
+    exitWebScratch,
     setWhiteboardLocked: (locked) => {
       store.setWhiteboardLocked(locked);
       syncToolbar();
@@ -1110,6 +1153,13 @@ export function mountSuanxinInk(options = {}) {
       store: store.getSnapshot()
     }),
     destroy() {
+      webStageEl.removeEventListener("suanxin-ink:pane-fullscreen-enter", onPaneFullscreenEnter);
+      webStageEl.removeEventListener("suanxin-ink:pane-fullscreen-exit", onPaneFullscreenExit);
+      if (paneFullscreenDepth > 0) {
+        webPaneEl.style.overflow = prevPaneOverflow;
+        paneFullscreenDepth = 0;
+        store.exitWebScratch();
+      }
       urlWatcher.dispose();
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
@@ -1128,6 +1178,7 @@ export function mountSuanxinInk(options = {}) {
       }
       shellEl.remove();
       styleTag.remove();
+      window.dispatchEvent(new CustomEvent("suanxin-ink:destroy"));
     }
   };
 }

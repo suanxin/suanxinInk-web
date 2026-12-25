@@ -142,3 +142,53 @@ test("Orthogonal webAnnotationEnabled switch decouples webpage passthrough from 
   assert.equal(isWebLayerInteractive({ webAnnotationEnabled: true, tool: "browse" }), false);
   assert.equal(isWebLayerInteractive({ webAnnotationEnabled: false, tool: "browse" }), false);
 });
+
+test("SdkDocumentStore web scratch session isolates fullscreen annotations, keeps whiteboard intact, and discards on exit", async () => {
+  const storage = createSdkMemoryStorage();
+  const store = new SdkDocumentStore({
+    storage,
+    initialUrl: "https://suanxin.xyz/learnunit/42/study"
+  });
+  await store.loadCurrent();
+
+  // Original lecture annotations + whiteboard drawing
+  store.commitWebChange(
+    [{ id: "lec_stroke_1", points: [{ x: 10, y: 10 }] }],
+    [{ id: "lec_shape_1", type: "rect", x: 0, y: 0, w: 50, h: 50 }]
+  );
+  store.commitBoardChange((p) => p.strokes.push({ id: "board_1", points: [{ x: 5, y: 5 }] }));
+  await store.persist();
+
+  // Enter scratch mode (e.g. pane-contained code playground fullscreen)
+  assert.equal(store.enterWebScratch(), true);
+  assert.equal(store.enterWebScratch(), false); // idempotent
+  assert.equal(store.isWebScratchActive(), true);
+  assert.equal(store.webStrokes.length, 0);
+  assert.equal(store.webShapes.length, 0);
+  assert.equal(store.getActiveBoardPage().strokes.length, 1);
+
+  // Draw in scratch mode + draw on whiteboard + persist
+  store.commitWebChange([{ id: "scratch_1", points: [{ x: 20, y: 20 }] }], []);
+  store.commitBoardChange((p) => p.strokes.push({ id: "board_2", points: [{ x: 8, y: 8 }] }));
+  await store.persist();
+
+  // Persisted storage MUST retain original lecture strokes, NOT scratch strokes, while saving whiteboard changes
+  const savedDuringScratch = await storage.getPage(store.currentUrlKey);
+  assert.deepEqual(savedDuringScratch.webStrokes.map((s) => s.id), ["lec_stroke_1"]);
+  assert.deepEqual(savedDuringScratch.webShapes.map((s) => s.id), ["lec_shape_1"]);
+  assert.deepEqual(savedDuringScratch.boardPages[0].strokes.map((s) => s.id), ["board_1", "board_2"]);
+
+  // Undo inside scratch works independently
+  assert.equal(store.undoWeb(), true);
+  assert.equal(store.webStrokes.length, 0);
+  assert.equal(store.redoWeb(), true);
+  assert.equal(store.webStrokes.length, 1);
+
+  // Exit scratch mode -> discards scratch strokes and restores original lecture strokes & undo stack
+  assert.equal(store.exitWebScratch(), true);
+  assert.equal(store.isWebScratchActive(), false);
+  assert.deepEqual(store.webStrokes.map((s) => s.id), ["lec_stroke_1"]);
+  assert.deepEqual(store.webShapes.map((s) => s.id), ["lec_shape_1"]);
+  assert.equal(store.webUndo.length, 1);
+  assert.deepEqual(store.getActiveBoardPage().strokes.map((s) => s.id), ["board_1", "board_2"]);
+});
